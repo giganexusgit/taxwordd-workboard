@@ -10,6 +10,7 @@ import {
   User,
 } from '../types';
 import { storageService } from './storageService';
+import { isSupabaseConfigured } from './supabaseClient';
 import { generateId } from '../utils/idUtils';
 import { activityService } from './activityService';
 import { getLocalDateString } from '../utils/dateUtils';
@@ -220,7 +221,25 @@ class InvoiceService {
       updatedAt: now,
     };
 
-    await storageService.saveInvoice(newInvoice);
+    const autoCandidate = this.generateNextInvoiceNumber();
+    const useServerAtomicNumber =
+      isSupabaseConfigured &&
+      (!payload.invoiceNumber ||
+        payload.invoiceNumber.trim().toLowerCase() === autoCandidate.toLowerCase());
+
+    const saved = await storageService.saveInvoice(newInvoice, useServerAtomicNumber);
+    if (isSupabaseConfigured && !saved.ok) {
+      return {
+        success: false,
+        message:
+          saved.error ||
+          'Failed to save invoice to Supabase. Please check your connection or session.',
+      };
+    }
+
+    if (saved.invoiceNumber) {
+      newInvoice.invoiceNumber = saved.invoiceNumber;
+    }
 
     // Advance nextSequenceNumber if applicable
     const settings = storageService.getInvoiceSettings();
@@ -330,7 +349,13 @@ class InvoiceService {
       updatedAt: new Date().toISOString(),
     };
 
-    await storageService.saveInvoice(updated);
+    const saved = await storageService.saveInvoice(updated, false, current.updatedAt);
+    if (isSupabaseConfigured && !saved.ok) {
+      return {
+        success: false,
+        message: saved.error || 'Failed to update invoice in Supabase.',
+      };
+    }
 
     return {
       success: true,
@@ -360,7 +385,13 @@ class InvoiceService {
       updatedAt: new Date().toISOString(),
     };
 
-    await storageService.saveInvoice(updated);
+    const saved = await storageService.saveInvoice(updated, false, target.updatedAt);
+    if (isSupabaseConfigured && !saved.ok) {
+      return {
+        success: false,
+        message: saved.error || 'Failed to cancel invoice in Supabase.',
+      };
+    }
 
     return {
       success: true,
@@ -419,7 +450,10 @@ class InvoiceService {
       createdAt: new Date().toISOString(),
     };
 
-    await storageService.saveInvoicePayment(payment);
+    const savedPayment = await storageService.saveInvoicePayment(payment);
+    if (isSupabaseConfigured && !savedPayment.ok) {
+      return { success: false, message: savedPayment.error || 'Failed to save payment to Supabase.' };
+    }
 
     const newPaidAmount = Math.round((invoice.paidAmount + amount) * 100) / 100;
     const newOutstanding = Math.max(0, Math.round((invoice.totalAmount - newPaidAmount) * 100) / 100);
@@ -439,7 +473,14 @@ class InvoiceService {
       updatedAt: new Date().toISOString(),
     };
 
-    await storageService.saveInvoice(updatedInvoice);
+    const savedInvoice = await storageService.saveInvoice(updatedInvoice, false, invoice.updatedAt);
+    if (isSupabaseConfigured && !savedInvoice.ok) {
+      return {
+        success: false,
+        message:
+          savedInvoice.error || 'Payment saved, but failed to update invoice balance in Supabase.',
+      };
+    }
 
     // Sync follow-ups for this invoice
     const followUps = storageService.getInvoiceFollowUps();
@@ -505,7 +546,10 @@ class InvoiceService {
       updatedAt: now,
     };
 
-    await storageService.saveInvoiceFollowUp(followUp);
+    const saved = await storageService.saveInvoiceFollowUp(followUp);
+    if (isSupabaseConfigured && !saved.ok) {
+      return { success: false, message: saved.error || 'Failed to save follow-up to Supabase.' };
+    }
 
     return {
       success: true,
@@ -533,7 +577,10 @@ class InvoiceService {
       ...updates,
       updatedAt: new Date().toISOString(),
     };
-    await storageService.saveInvoiceFollowUp(updated);
+    const saved = await storageService.saveInvoiceFollowUp(updated);
+    if (isSupabaseConfigured && !saved.ok) {
+      return { success: false, message: saved.error || 'Failed to update follow-up in Supabase.' };
+    }
 
     return {
       success: true,
@@ -546,7 +593,10 @@ class InvoiceService {
     if (!actor || actor.role !== 'ADMIN') {
       return { success: false, message: 'Unauthorized.' };
     }
-    await storageService.deleteInvoiceFollowUp(id);
+    const deleted = await storageService.deleteInvoiceFollowUp(id);
+    if (isSupabaseConfigured && !deleted.ok) {
+      return { success: false, message: deleted.error || 'Failed to delete follow-up from Supabase.' };
+    }
     return { success: true, message: 'Follow-up deleted.' };
   }
 
@@ -557,7 +607,10 @@ class InvoiceService {
     if (!actor || actor.role !== 'ADMIN') {
       return { success: false, message: 'Unauthorized.' };
     }
-    await storageService.saveInvoiceSettings(settings);
+    const saved = await storageService.saveInvoiceSettings(settings);
+    if (isSupabaseConfigured && !saved.ok) {
+      return { success: false, message: saved.error || 'Failed to save invoice settings to Supabase.' };
+    }
     return {
       success: true,
       message: 'Invoice settings saved successfully.',

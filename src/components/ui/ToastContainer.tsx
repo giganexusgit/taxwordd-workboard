@@ -18,7 +18,7 @@ interface ToastItemProps {
 }
 
 const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
-  const duration = toast.duration || 4500;
+  const duration = toast.duration || (toast.type === 'error' ? 6500 : 4500);
   const [remainingTime, setRemainingTime] = useState(duration);
   const [isPaused, setIsPaused] = useState(false);
 
@@ -44,40 +44,48 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
   // Color mappings
   const config = {
     success: {
-      border: 'border-emerald-200/90',
-      bg: 'bg-white/95',
-      iconBg: 'bg-emerald-50 text-emerald-600 border border-emerald-200/60',
+      border: 'border-emerald-300 ring-1 ring-emerald-500/15',
+      bg: 'bg-white',
+      iconBg: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
       barColor: 'bg-emerald-500',
       icon: CheckCircle2,
       badge: 'Success',
       badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      titleColor: 'text-slate-900',
+      msgColor: 'text-slate-600',
     },
     error: {
-      border: 'border-rose-200/90',
-      bg: 'bg-white/95',
-      iconBg: 'bg-rose-50 text-rose-600 border border-rose-200/60',
-      barColor: 'bg-rose-500',
+      border: 'border-rose-400 ring-2 ring-rose-500/20',
+      bg: 'bg-rose-50',
+      iconBg: 'bg-rose-600 text-white border border-rose-600 shadow-xs',
+      barColor: 'bg-rose-600',
       icon: AlertCircle,
-      badge: 'Alert',
-      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+      badge: 'Error',
+      badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+      titleColor: 'text-rose-950',
+      msgColor: 'text-rose-900',
     },
     warning: {
-      border: 'border-amber-200/90',
-      bg: 'bg-white/95',
-      iconBg: 'bg-amber-50 text-amber-600 border border-amber-200/60',
+      border: 'border-amber-300 ring-1 ring-amber-500/20',
+      bg: 'bg-amber-50',
+      iconBg: 'bg-amber-500 text-white border border-amber-500',
       barColor: 'bg-amber-500',
       icon: AlertTriangle,
       badge: 'Notice',
-      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+      badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+      titleColor: 'text-amber-950',
+      msgColor: 'text-amber-900',
     },
     info: {
-      border: 'border-blue-200/90',
-      bg: 'bg-white/95',
-      iconBg: 'bg-blue-50 text-blue-600 border border-blue-200/60',
+      border: 'border-blue-300 ring-1 ring-blue-500/15',
+      bg: 'bg-white',
+      iconBg: 'bg-blue-50 text-blue-600 border border-blue-200',
       barColor: 'bg-blue-500',
       icon: Info,
       badge: 'System',
       badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+      titleColor: 'text-slate-900',
+      msgColor: 'text-slate-600',
     },
   }[toast.type];
 
@@ -97,15 +105,15 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
 
         {/* Content */}
         <div className="flex-1 min-w-0 pr-1">
-          <div className="flex items-center gap-2">
-            <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded border ${config.badgeClass}`}>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded border ${config.badgeClass}`}>
               {config.badge}
             </span>
-            <p className="text-xs font-bold text-slate-900 truncate">{toast.title}</p>
+            <p className={`text-xs font-bold leading-snug ${config.titleColor}`}>{toast.title}</p>
           </div>
 
           {toast.message && (
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed font-normal">
+            <p className={`text-xs mt-1.5 leading-relaxed font-medium ${config.msgColor}`}>
               {toast.message}
             </p>
           )}
@@ -157,7 +165,7 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       id="toast-container"
-      className="fixed top-5 right-4 sm:right-6 z-50 flex flex-col gap-2.5 max-w-sm sm:max-w-md w-full pointer-events-none no-print"
+      className="fixed top-5 right-4 sm:right-6 z-[100] flex flex-col gap-2.5 max-w-sm sm:max-w-md w-full pointer-events-none no-print"
       aria-live="polite"
       aria-atomic="true"
     >

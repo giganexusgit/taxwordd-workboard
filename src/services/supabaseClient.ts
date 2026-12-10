@@ -41,7 +41,7 @@ export async function testSupabaseConnection(): Promise<{
 
   const start = performance.now();
   try {
-    // Attempt a lightweight ping query
+    // Attempt a lightweight ping query on core tables
     const { error } = await supabase.from('projects').select('id').limit(1);
     const latencyMs = Math.round(performance.now() - start);
 
@@ -61,6 +61,23 @@ export async function testSupabaseConnection(): Promise<{
         latencyMs,
         error: error.message,
       };
+    }
+
+    // Check invoice-api Edge Function health (since direct anon access to invoices is blocked by RLS)
+    try {
+      const { data: invHealth } = await supabase.functions.invoke('invoice-api', {
+        body: { action: 'health' },
+      });
+      if (invHealth && invHealth.schemaPending) {
+        return {
+          connected: true,
+          url: SUPABASE_URL,
+          latencyMs,
+          error: 'Connected, but invoice tables need to be created using supabase_invoices_migration.sql.',
+        };
+      }
+    } catch {
+      // Non-fatal if Edge Function is not deployed yet
     }
 
     return {

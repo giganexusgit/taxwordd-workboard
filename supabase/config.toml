@@ -1,0 +1,8 @@
+# Supabase Edge Functions configuration
+# Disable gateway JWT verification for invoice-api because it supports both
+# custom PIN-verified HMAC session tokens (x-invoice-token) and Supabase Auth.
+# Compensating application-level HMAC-SHA256 verification, atomic rate limiting,
+# and live public.users ADMIN/active checks are enforced on every operation.
+
+[functions.invoice-api]
+verify_jwt = false

@@ -1,5 +1,18 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-import { User, Project, Team, Task, TaskActivity, Notification } from '../types';
+import { invoiceApi } from './invoiceApi';
+import {
+  User,
+  Project,
+  Team,
+  Task,
+  TaskActivity,
+  Notification,
+  Invoice,
+  InvoicePayment,
+  InvoiceFollowUp,
+  InvoiceSettings,
+} from '../types';
+import { DEFAULT_INVOICE_SETTINGS } from '../data/seedInvoices';
 
 // ==================== ROW MAPPERS FOR REALTIME & QUERIES ====================
 export function mapUserRowToUser(row: any): User {
@@ -103,6 +116,100 @@ export function mapActivityRowToActivity(row: any): TaskActivity {
     previousValue: row.previous_value || undefined,
     newValue: row.new_value || undefined,
     timestamp: row.timestamp || row.created_at,
+  };
+}
+
+export function mapInvoiceRowToInvoice(row: any): Invoice {
+  return {
+    id: row.id,
+    invoiceNumber: row.invoice_number,
+    projectId: row.project_id || '',
+    clientName: row.client_name,
+    companyName: row.company_name || row.client_name || '',
+    billingAddress: row.billing_address || '',
+    gstin: row.gstin || '',
+    state: row.state || '',
+    contactNumber: row.contact_number || '',
+    email: row.email || '',
+    invoiceDate: row.invoice_date,
+    dueDate: row.due_date,
+    referenceNumber: row.reference_number || '',
+    paymentTerms: row.payment_terms || '',
+    placeOfSupply: row.place_of_supply || '',
+    items: Array.isArray(row.items) ? row.items : [],
+    subtotal: Number(row.subtotal ?? 0),
+    totalDiscount: Number(row.total_discount ?? 0),
+    totalTax: Number(row.total_tax ?? 0),
+    totalAmount: Number(row.total_amount ?? 0),
+    paidAmount: Number(row.paid_amount ?? 0),
+    outstandingAmount: Number(row.outstanding_amount ?? 0),
+    status: row.status,
+    paymentStatus: row.payment_status,
+    notes: row.notes || '',
+    termsAndConditions: row.terms_and_conditions || '',
+    createdById: row.created_by_id || undefined,
+    createdByName: row.created_by_name || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapInvoicePaymentRowToPayment(row: any): InvoicePayment {
+  return {
+    id: row.id,
+    paymentNumber: row.payment_number,
+    invoiceId: row.invoice_id,
+    invoiceNumber: row.invoice_number,
+    projectId: row.project_id || '',
+    clientName: row.client_name,
+    amount: Number(row.amount ?? 0),
+    paymentDate: row.payment_date,
+    paymentMethod: row.payment_method,
+    referenceId: row.reference_id || '',
+    notes: row.notes || '',
+    recordedByName: row.recorded_by_name || undefined,
+    createdAt: row.created_at,
+  };
+}
+
+export function mapInvoiceFollowUpRowToFollowUp(row: any): InvoiceFollowUp {
+  return {
+    id: row.id,
+    invoiceId: row.invoice_id,
+    invoiceNumber: row.invoice_number,
+    projectId: row.project_id || '',
+    clientName: row.client_name,
+    outstandingAmount: Number(row.outstanding_amount ?? 0),
+    followUpDate: row.follow_up_date,
+    channel: row.channel,
+    notes: row.notes || '',
+    status: row.status,
+    completedAt: row.completed_at || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapInvoiceSettingsRowToSettings(row: any): InvoiceSettings {
+  return {
+    ...DEFAULT_INVOICE_SETTINGS,
+    firmName: row.firm_name ?? DEFAULT_INVOICE_SETTINGS.firmName,
+    firmTagline: row.firm_tagline ?? DEFAULT_INVOICE_SETTINGS.firmTagline,
+    firmAddress: row.firm_address ?? DEFAULT_INVOICE_SETTINGS.firmAddress,
+    firmState: row.firm_state ?? DEFAULT_INVOICE_SETTINGS.firmState,
+    firmGstin: row.firm_gstin ?? DEFAULT_INVOICE_SETTINGS.firmGstin,
+    firmPhone: row.firm_phone ?? DEFAULT_INVOICE_SETTINGS.firmPhone,
+    firmEmail: row.firm_email ?? DEFAULT_INVOICE_SETTINGS.firmEmail,
+    invoicePrefix: row.invoice_prefix ?? DEFAULT_INVOICE_SETTINGS.invoicePrefix,
+    nextSequenceNumber: Number(row.next_sequence_number ?? DEFAULT_INVOICE_SETTINGS.nextSequenceNumber),
+    defaultPaymentTerms: row.default_payment_terms ?? DEFAULT_INVOICE_SETTINGS.defaultPaymentTerms,
+    defaultTaxRate: Number(row.default_tax_rate ?? DEFAULT_INVOICE_SETTINGS.defaultTaxRate),
+    bankName: row.bank_name ?? DEFAULT_INVOICE_SETTINGS.bankName,
+    bankAccountNumber: row.bank_account_number ?? DEFAULT_INVOICE_SETTINGS.bankAccountNumber,
+    bankIfsc: row.bank_ifsc ?? DEFAULT_INVOICE_SETTINGS.bankIfsc,
+    upiId: row.upi_id ?? DEFAULT_INVOICE_SETTINGS.upiId,
+    defaultNotes: row.default_notes ?? DEFAULT_INVOICE_SETTINGS.defaultNotes,
+    defaultTerms: row.default_terms ?? DEFAULT_INVOICE_SETTINGS.defaultTerms,
   };
 }
 
@@ -741,6 +848,222 @@ export class SupabaseDbService {
     }
   }
 
+  // ==================== INVOICES ====================
+  private toInvoiceRow(inv: Invoice) {
+    return {
+      id: inv.id,
+      invoice_number: inv.invoiceNumber,
+      project_id: inv.projectId || null,
+      client_name: inv.clientName,
+      company_name: inv.companyName || '',
+      billing_address: inv.billingAddress || '',
+      gstin: inv.gstin || '',
+      state: inv.state || '',
+      contact_number: inv.contactNumber || '',
+      email: inv.email || '',
+      invoice_date: inv.invoiceDate,
+      due_date: inv.dueDate,
+      reference_number: inv.referenceNumber || '',
+      payment_terms: inv.paymentTerms || '',
+      place_of_supply: inv.placeOfSupply || '',
+      items: inv.items || [],
+      subtotal: inv.subtotal ?? 0,
+      total_discount: inv.totalDiscount ?? 0,
+      total_tax: inv.totalTax ?? 0,
+      total_amount: inv.totalAmount ?? 0,
+      paid_amount: inv.paidAmount ?? 0,
+      outstanding_amount: inv.outstandingAmount ?? 0,
+      status: inv.status,
+      payment_status: inv.paymentStatus,
+      notes: inv.notes || '',
+      terms_and_conditions: inv.termsAndConditions || '',
+      created_by_id: inv.createdById || null,
+      created_by_name: inv.createdByName || null,
+      created_at: inv.createdAt,
+      updated_at: inv.updatedAt,
+    };
+  }
+
+  public async fetchInvoices(): Promise<Invoice[] | null> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return null;
+    const res = await invoiceApi.invoke('sync_all');
+    if (!res.ok || !Array.isArray(res.invoices)) return null;
+    return res.invoices.map(mapInvoiceRowToInvoice);
+  }
+
+  public async upsertInvoice(
+    invoice: Invoice,
+    allocateNumber = false,
+    expectedUpdatedAt?: string
+  ): Promise<{ ok: boolean; error?: string; invoiceNumber?: string; conflict?: boolean }> {
+    if (!isSupabaseConfigured) return { ok: true, invoiceNumber: invoice.invoiceNumber };
+    const res = await invoiceApi.invoke('upsert_invoice', {
+      row: this.toInvoiceRow(invoice),
+      allocateNumber,
+      ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+    });
+    return {
+      ok: Boolean(res.ok),
+      error: res.error,
+      invoiceNumber: res.invoiceNumber || invoice.invoiceNumber,
+      conflict: res.conflict,
+    };
+  }
+
+  public async upsertInvoices(invoices: Invoice[]): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured || invoices.length === 0) return { ok: true };
+    const res = await invoiceApi.invoke('upsert_invoices', {
+      rows: invoices.map((i) => this.toInvoiceRow(i)),
+    });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  public async deleteInvoice(invoiceId: string): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured) return { ok: true };
+    const res = await invoiceApi.invoke('delete_invoice', { id: invoiceId });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  // ==================== INVOICE PAYMENTS ====================
+  private toInvoicePaymentRow(p: InvoicePayment) {
+    return {
+      id: p.id,
+      payment_number: p.paymentNumber,
+      invoice_id: p.invoiceId,
+      invoice_number: p.invoiceNumber,
+      project_id: p.projectId || null,
+      client_name: p.clientName,
+      amount: p.amount,
+      payment_date: p.paymentDate,
+      payment_method: p.paymentMethod,
+      reference_id: p.referenceId || '',
+      notes: p.notes || '',
+      recorded_by_name: p.recordedByName || null,
+      created_at: p.createdAt,
+    };
+  }
+
+  public async fetchInvoicePayments(): Promise<InvoicePayment[] | null> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return null;
+    const res = await invoiceApi.invoke('sync_all');
+    if (!res.ok || !Array.isArray(res.payments)) return null;
+    return res.payments.map(mapInvoicePaymentRowToPayment);
+  }
+
+  public async upsertInvoicePayment(
+    payment: InvoicePayment
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured) return { ok: true };
+    const res = await invoiceApi.invoke('upsert_payment', {
+      row: this.toInvoicePaymentRow(payment),
+    });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  public async upsertInvoicePayments(
+    payments: InvoicePayment[]
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured || payments.length === 0) return { ok: true };
+    const res = await invoiceApi.invoke('upsert_payments', {
+      rows: payments.map((p) => this.toInvoicePaymentRow(p)),
+    });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  public async deleteInvoicePayment(paymentId: string): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured) return { ok: true };
+    const res = await invoiceApi.invoke('delete_payment', { id: paymentId });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  // ==================== INVOICE FOLLOW-UPS ====================
+  private toInvoiceFollowUpRow(f: InvoiceFollowUp) {
+    return {
+      id: f.id,
+      invoice_id: f.invoiceId,
+      invoice_number: f.invoiceNumber,
+      project_id: f.projectId || null,
+      client_name: f.clientName,
+      outstanding_amount: f.outstandingAmount ?? 0,
+      follow_up_date: f.followUpDate,
+      channel: f.channel,
+      notes: f.notes || '',
+      status: f.status,
+      completed_at: f.completedAt || null,
+      created_at: f.createdAt,
+      updated_at: f.updatedAt,
+    };
+  }
+
+  public async fetchInvoiceFollowUps(): Promise<InvoiceFollowUp[] | null> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return null;
+    const res = await invoiceApi.invoke('sync_all');
+    if (!res.ok || !Array.isArray(res.followUps)) return null;
+    return res.followUps.map(mapInvoiceFollowUpRowToFollowUp);
+  }
+
+  public async upsertInvoiceFollowUp(
+    followUp: InvoiceFollowUp
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured) return { ok: true };
+    const res = await invoiceApi.invoke('upsert_followup', {
+      row: this.toInvoiceFollowUpRow(followUp),
+    });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  public async upsertInvoiceFollowUps(
+    followUps: InvoiceFollowUp[]
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured || followUps.length === 0) return { ok: true };
+    const res = await invoiceApi.invoke('upsert_followups', {
+      rows: followUps.map((f) => this.toInvoiceFollowUpRow(f)),
+    });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  public async deleteInvoiceFollowUp(followUpId: string): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured) return { ok: true };
+    const res = await invoiceApi.invoke('delete_followup', { id: followUpId });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  // ==================== INVOICE SETTINGS ====================
+  public async fetchInvoiceSettings(): Promise<InvoiceSettings | null> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return null;
+    const res = await invoiceApi.invoke('sync_all');
+    return res.ok && res.settings ? mapInvoiceSettingsRowToSettings(res.settings) : null;
+  }
+
+  public async upsertInvoiceSettings(
+    settings: InvoiceSettings
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured) return { ok: true };
+    const payload = {
+      id: 'default',
+      firm_name: settings.firmName,
+      firm_tagline: settings.firmTagline || '',
+      firm_address: settings.firmAddress,
+      firm_state: settings.firmState,
+      firm_gstin: settings.firmGstin,
+      firm_phone: settings.firmPhone,
+      firm_email: settings.firmEmail,
+      invoice_prefix: settings.invoicePrefix,
+      next_sequence_number: settings.nextSequenceNumber,
+      default_payment_terms: settings.defaultPaymentTerms,
+      default_tax_rate: settings.defaultTaxRate,
+      bank_name: settings.bankName || '',
+      bank_account_number: settings.bankAccountNumber || '',
+      bank_ifsc: settings.bankIfsc || '',
+      upi_id: settings.upiId || '',
+      default_notes: settings.defaultNotes || '',
+      default_terms: settings.defaultTerms || '',
+      updated_at: new Date().toISOString(),
+    };
+    const res = await invoiceApi.invoke('save_settings', { row: payload });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
   // ==================== FULL INITIAL SYNC ====================
   public async performFullSync(
     localData: {
@@ -750,6 +1073,10 @@ export class SupabaseDbService {
       tasks: Task[];
       activities: TaskActivity[];
       notifications: Notification[];
+      invoices?: Invoice[];
+      invoicePayments?: InvoicePayment[];
+      invoiceFollowUps?: InvoiceFollowUp[];
+      invoiceSettings?: InvoiceSettings;
     },
     onSynced: (cloudData: {
       users: User[];
@@ -758,6 +1085,10 @@ export class SupabaseDbService {
       tasks: Task[];
       activities: TaskActivity[];
       notifications: Notification[];
+      invoices: Invoice[];
+      invoicePayments: InvoicePayment[];
+      invoiceFollowUps: InvoiceFollowUp[];
+      invoiceSettings?: InvoiceSettings;
     }) => void
   ): Promise<void> {
     if (!isSupabaseConfigured) return;
@@ -765,15 +1096,40 @@ export class SupabaseDbService {
     this.isSyncing = true;
 
     try {
-      const [remoteUsers, remoteProjects, remoteTeams, remoteTasks, remoteActivities, remoteNotifs] =
-        await Promise.all([
-          this.fetchUsers(),
-          this.fetchProjects(),
-          this.fetchTeams(),
-          this.fetchTasks(),
-          this.fetchActivities(),
-          this.fetchNotifications(),
-        ]);
+      const [
+        remoteUsers,
+        remoteProjects,
+        remoteTeams,
+        remoteTasks,
+        remoteActivities,
+        remoteNotifs,
+        invoiceBundle,
+      ] = await Promise.all([
+        this.fetchUsers(),
+        this.fetchProjects(),
+        this.fetchTeams(),
+        this.fetchTasks(),
+        this.fetchActivities(),
+        this.fetchNotifications(),
+        invoiceApi.hasValidToken() ? invoiceApi.invoke('sync_all') : Promise.resolve(null),
+      ]);
+
+      const remoteInvoices =
+        invoiceBundle && invoiceBundle.ok && Array.isArray(invoiceBundle.invoices)
+          ? invoiceBundle.invoices.map(mapInvoiceRowToInvoice)
+          : null;
+      const remotePayments =
+        invoiceBundle && invoiceBundle.ok && Array.isArray(invoiceBundle.payments)
+          ? invoiceBundle.payments.map(mapInvoicePaymentRowToPayment)
+          : null;
+      const remoteFollowUps =
+        invoiceBundle && invoiceBundle.ok && Array.isArray(invoiceBundle.followUps)
+          ? invoiceBundle.followUps.map(mapInvoiceFollowUpRowToFollowUp)
+          : null;
+      const remoteInvSettings =
+        invoiceBundle && invoiceBundle.ok && invoiceBundle.settings
+          ? mapInvoiceSettingsRowToSettings(invoiceBundle.settings)
+          : null;
 
       // STRICT DATABASE-FIRST DATA:
       // When Supabase is configured, all data comes exclusively from the database.
@@ -785,6 +1141,34 @@ export class SupabaseDbService {
       const finalActivities: TaskActivity[] = remoteActivities !== null ? remoteActivities : [];
       const finalNotifs: Notification[] = remoteNotifs !== null ? remoteNotifs : [];
 
+      // Global server-side one-time migration for pre-existing localStorage invoices:
+      // Uses public.invoice_settings.local_migration_status ('NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED')
+      // + transactional RPC migrate_local_invoice_data. Empty cloud lists after completion NEVER re-upload stale local data.
+      let finalInvoices: Invoice[] = remoteInvoices !== null ? remoteInvoices : (localData.invoices || []);
+      let finalPayments: InvoicePayment[] = remotePayments !== null ? remotePayments : (localData.invoicePayments || []);
+      let finalFollowUps: InvoiceFollowUp[] = remoteFollowUps !== null ? remoteFollowUps : (localData.invoiceFollowUps || []);
+
+      const serverMigrationCompleted = Boolean(invoiceBundle?.migrationCompleted);
+      const serverMigrationStatus = invoiceBundle?.migrationStatus || 'NOT_STARTED';
+      if (
+        remoteInvoices !== null &&
+        !serverMigrationCompleted &&
+        serverMigrationStatus !== 'COMPLETED' &&
+        remoteInvoices.length === 0 &&
+        (localData.invoices?.length || 0) > 0
+      ) {
+        const migRes = await invoiceApi.invoke('migrate_local_data', {
+          invoices: (localData.invoices || []).map((i) => this.toInvoiceRow(i)),
+          payments: (localData.invoicePayments || []).map((p) => this.toInvoicePaymentRow(p)),
+          followUps: (localData.invoiceFollowUps || []).map((f) => this.toInvoiceFollowUpRow(f)),
+        });
+        if (migRes.ok && migRes.migrated) {
+          finalInvoices = localData.invoices || [];
+          finalPayments = localData.invoicePayments || [];
+          finalFollowUps = localData.invoiceFollowUps || [];
+        }
+      }
+
       onSynced({
         users: finalUsers,
         projects: finalProjects,
@@ -792,6 +1176,10 @@ export class SupabaseDbService {
         tasks: finalTasks,
         activities: finalActivities,
         notifications: finalNotifs,
+        invoices: finalInvoices,
+        invoicePayments: finalPayments,
+        invoiceFollowUps: finalFollowUps,
+        invoiceSettings: remoteInvSettings || localData.invoiceSettings,
       });
     } catch (e) {
       console.warn('Full Supabase sync exception:', e);

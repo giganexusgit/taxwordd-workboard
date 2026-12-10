@@ -43,7 +43,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
   onCancel,
   onSaved,
 }) => {
-  const { projects, services, invoiceSettings, createInvoice, updateInvoice, recordInvoicePayment, createInvoiceFollowUp } = useApp();
+  const { projects, services, invoiceSettings, createInvoice, updateInvoice, recordInvoicePayment, createInvoiceFollowUp, showToast } = useApp();
 
   const isEditing = !!editingInvoice;
   const activeServices = services.filter((s) => s.status === 'ACTIVE');
@@ -238,23 +238,33 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
   const effectivePaidAmount = Math.min(parsedPaidAmount, summary.totalAmount);
   const receivableAmount = Math.max(0, summary.totalAmount - effectivePaidAmount);
 
+  const reportValidationError = (msg: string) => {
+    setError(msg);
+    showToast('Validation Error', msg, 'error');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSave = async (targetStatus: InvoiceStatus) => {
     setError('');
     if (!selectedProjectId || !clientName.trim()) {
-      setError('Please select a Client / Party in Section A.');
+      reportValidationError('Please select a Client / Party in Section A.');
       return;
     }
     if (!invoiceNumber.trim()) {
-      setError('Invoice number is required.');
+      reportValidationError('Invoice number is required.');
+      return;
+    }
+    if (items.some((it) => !it.serviceId && !it.serviceName.trim())) {
+      reportValidationError('Please select a Main Service for every line item.');
       return;
     }
     const validItems = items.filter((it) => it.serviceName.trim() || it.description.trim());
     if (validItems.length === 0) {
-      setError('Please select a service or enter a description for at least one line item.');
+      reportValidationError('Please select a service or enter a description for at least one line item.');
       return;
     }
     if (!isEditing && targetStatus !== 'DRAFT' && parsedPaidAmount > summary.totalAmount) {
-      setError('Paid amount cannot exceed the Grand Total.');
+      reportValidationError('Paid amount cannot exceed the Grand Total.');
       return;
     }
 
@@ -636,8 +646,11 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Main Service</label>
+                    <label className="block font-semibold text-slate-600 mb-1">
+                      Main Service <span className="text-rose-500">*</span>
+                    </label>
                     <select
+                      required
                       value={item.serviceId || ''}
                       onChange={(e) => handleSelectMainService(idx, e.target.value)}
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs cursor-pointer"

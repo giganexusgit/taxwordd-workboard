@@ -347,22 +347,50 @@ class StorageService {
     this.setItem(STORAGE_KEYS.INVOICES, invoices);
   }
 
-  public async saveInvoice(invoice: Invoice): Promise<boolean> {
-    const invoices = this.getInvoices();
-    const idx = invoices.findIndex((inv) => inv.id === invoice.id);
-    if (idx >= 0) {
-      invoices[idx] = invoice;
-    } else {
-      invoices.unshift(invoice);
+  public async saveInvoice(
+    invoice: Invoice,
+    allocateNumber = false,
+    expectedUpdatedAt?: string
+  ): Promise<{ ok: boolean; error?: string; invoiceNumber?: string; conflict?: boolean }> {
+    let result: { ok: boolean; error?: string; invoiceNumber?: string; conflict?: boolean } = {
+      ok: true,
+      invoiceNumber: invoice.invoiceNumber,
+    };
+    try {
+      result = await supabaseDb.upsertInvoice(invoice, allocateNumber, expectedUpdatedAt);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to save invoice to Supabase.' };
     }
-    this.setItem(STORAGE_KEYS.INVOICES, invoices);
-    return true;
+
+    if (result.ok || !isSupabaseConfigured) {
+      const persistedInvoice: Invoice = {
+        ...invoice,
+        invoiceNumber: result.invoiceNumber || invoice.invoiceNumber,
+      };
+      const invoices = this.getInvoices();
+      const idx = invoices.findIndex((inv) => inv.id === persistedInvoice.id);
+      if (idx >= 0) {
+        invoices[idx] = persistedInvoice;
+      } else {
+        invoices.unshift(persistedInvoice);
+      }
+      this.setItem(STORAGE_KEYS.INVOICES, invoices);
+    }
+    return result;
   }
 
-  public async deleteInvoice(invoiceId: string): Promise<boolean> {
-    const invoices = this.getInvoices().filter((inv) => inv.id !== invoiceId);
-    this.setItem(STORAGE_KEYS.INVOICES, invoices);
-    return true;
+  public async deleteInvoice(invoiceId: string): Promise<{ ok: boolean; error?: string }> {
+    let result: { ok: boolean; error?: string } = { ok: true };
+    try {
+      result = await supabaseDb.deleteInvoice(invoiceId);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to delete invoice from Supabase.' };
+    }
+    if (result.ok || !isSupabaseConfigured) {
+      const invoices = this.getInvoices().filter((inv) => inv.id !== invoiceId);
+      this.setItem(STORAGE_KEYS.INVOICES, invoices);
+    }
+    return result;
   }
 
   // ==================== INVOICE PAYMENTS ====================
@@ -370,22 +398,45 @@ class StorageService {
     return this.getItem<InvoicePayment[]>(STORAGE_KEYS.INVOICE_PAYMENTS, []);
   }
 
-  public async saveInvoicePayment(payment: InvoicePayment): Promise<boolean> {
-    const payments = this.getInvoicePayments();
-    const idx = payments.findIndex((p) => p.id === payment.id);
-    if (idx >= 0) {
-      payments[idx] = payment;
-    } else {
-      payments.unshift(payment);
-    }
+  public setInvoicePayments(payments: InvoicePayment[]): void {
     this.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, payments);
-    return true;
   }
 
-  public async deleteInvoicePayment(paymentId: string): Promise<boolean> {
-    const payments = this.getInvoicePayments().filter((p) => p.id !== paymentId);
-    this.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, payments);
-    return true;
+  public async saveInvoicePayment(
+    payment: InvoicePayment
+  ): Promise<{ ok: boolean; error?: string }> {
+    let result: { ok: boolean; error?: string } = { ok: true };
+    try {
+      result = await supabaseDb.upsertInvoicePayment(payment);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to save payment to Supabase.' };
+    }
+
+    if (result.ok || !isSupabaseConfigured) {
+      const payments = this.getInvoicePayments();
+      const idx = payments.findIndex((p) => p.id === payment.id);
+      if (idx >= 0) {
+        payments[idx] = payment;
+      } else {
+        payments.unshift(payment);
+      }
+      this.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, payments);
+    }
+    return result;
+  }
+
+  public async deleteInvoicePayment(paymentId: string): Promise<{ ok: boolean; error?: string }> {
+    let result: { ok: boolean; error?: string } = { ok: true };
+    try {
+      result = await supabaseDb.deleteInvoicePayment(paymentId);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to delete payment from Supabase.' };
+    }
+    if (result.ok || !isSupabaseConfigured) {
+      const payments = this.getInvoicePayments().filter((p) => p.id !== paymentId);
+      this.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, payments);
+    }
+    return result;
   }
 
   // ==================== INVOICE FOLLOW-UPS ====================
@@ -393,22 +444,47 @@ class StorageService {
     return this.getItem<InvoiceFollowUp[]>(STORAGE_KEYS.INVOICE_FOLLOWUPS, []);
   }
 
-  public async saveInvoiceFollowUp(followUp: InvoiceFollowUp): Promise<boolean> {
-    const followUps = this.getInvoiceFollowUps();
-    const idx = followUps.findIndex((f) => f.id === followUp.id);
-    if (idx >= 0) {
-      followUps[idx] = followUp;
-    } else {
-      followUps.unshift(followUp);
-    }
+  public setInvoiceFollowUps(followUps: InvoiceFollowUp[]): void {
     this.setItem(STORAGE_KEYS.INVOICE_FOLLOWUPS, followUps);
-    return true;
   }
 
-  public async deleteInvoiceFollowUp(followUpId: string): Promise<boolean> {
-    const followUps = this.getInvoiceFollowUps().filter((f) => f.id !== followUpId);
-    this.setItem(STORAGE_KEYS.INVOICE_FOLLOWUPS, followUps);
-    return true;
+  public async saveInvoiceFollowUp(
+    followUp: InvoiceFollowUp
+  ): Promise<{ ok: boolean; error?: string }> {
+    let result: { ok: boolean; error?: string } = { ok: true };
+    try {
+      result = await supabaseDb.upsertInvoiceFollowUp(followUp);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to save follow-up to Supabase.' };
+    }
+
+    if (result.ok || !isSupabaseConfigured) {
+      const followUps = this.getInvoiceFollowUps();
+      const idx = followUps.findIndex((f) => f.id === followUp.id);
+      if (idx >= 0) {
+        followUps[idx] = followUp;
+      } else {
+        followUps.unshift(followUp);
+      }
+      this.setItem(STORAGE_KEYS.INVOICE_FOLLOWUPS, followUps);
+    }
+    return result;
+  }
+
+  public async deleteInvoiceFollowUp(
+    followUpId: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    let result: { ok: boolean; error?: string } = { ok: true };
+    try {
+      result = await supabaseDb.deleteInvoiceFollowUp(followUpId);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to delete follow-up from Supabase.' };
+    }
+    if (result.ok || !isSupabaseConfigured) {
+      const followUps = this.getInvoiceFollowUps().filter((f) => f.id !== followUpId);
+      this.setItem(STORAGE_KEYS.INVOICE_FOLLOWUPS, followUps);
+    }
+    return result;
   }
 
   // ==================== INVOICE SETTINGS ====================
@@ -417,9 +493,23 @@ class StorageService {
     return { ...DEFAULT_INVOICE_SETTINGS, ...stored };
   }
 
-  public async saveInvoiceSettings(settings: InvoiceSettings): Promise<boolean> {
+  public setInvoiceSettings(settings: InvoiceSettings): void {
     this.setItem(STORAGE_KEYS.INVOICE_SETTINGS, settings);
-    return true;
+  }
+
+  public async saveInvoiceSettings(
+    settings: InvoiceSettings
+  ): Promise<{ ok: boolean; error?: string }> {
+    let result: { ok: boolean; error?: string } = { ok: true };
+    try {
+      result = await supabaseDb.upsertInvoiceSettings(settings);
+    } catch (e: any) {
+      result = { ok: false, error: e?.message || 'Failed to save settings to Supabase.' };
+    }
+    if (result.ok || !isSupabaseConfigured) {
+      this.setItem(STORAGE_KEYS.INVOICE_SETTINGS, settings);
+    }
+    return result;
   }
 
   // ==================== TASKS ====================
@@ -535,6 +625,10 @@ class StorageService {
       tasks: this.getTasks(),
       activities: this.getActivities(),
       notifications: this.getNotifications(),
+      invoices: this.getInvoices(),
+      invoicePayments: this.getInvoicePayments(),
+      invoiceFollowUps: this.getInvoiceFollowUps(),
+      invoiceSettings: this.getInvoiceSettings(),
     };
 
     await supabaseDb.performFullSync(localData, (cloudData) => {
@@ -544,6 +638,12 @@ class StorageService {
       this.setItem(STORAGE_KEYS.TASKS, cloudData.tasks);
       this.setItem(STORAGE_KEYS.ACTIVITIES, cloudData.activities);
       this.setItem(STORAGE_KEYS.NOTIFICATIONS, cloudData.notifications);
+      this.setItem(STORAGE_KEYS.INVOICES, cloudData.invoices);
+      this.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, cloudData.invoicePayments);
+      this.setItem(STORAGE_KEYS.INVOICE_FOLLOWUPS, cloudData.invoiceFollowUps);
+      if (cloudData.invoiceSettings) {
+        this.setItem(STORAGE_KEYS.INVOICE_SETTINGS, cloudData.invoiceSettings);
+      }
       this.notify();
     });
   }

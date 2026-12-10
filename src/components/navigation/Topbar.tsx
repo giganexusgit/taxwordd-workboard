@@ -160,6 +160,8 @@ export const Topbar: React.FC<TopbarProps> = ({
               ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
               : dbStatus === 'DISCONNECTED'
               ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+              : dbStatus === 'OFFLINE_MODE'
+              ? 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/70'
               : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
           }`}
         >
@@ -169,6 +171,8 @@ export const Topbar: React.FC<TopbarProps> = ({
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
           ) : dbStatus === 'DISCONNECTED' ? (
             <CloudOff className="w-3.5 h-3.5 text-rose-600" />
+          ) : dbStatus === 'OFFLINE_MODE' ? (
+            <CloudOff className="w-3.5 h-3.5 text-slate-500" />
           ) : (
             <Cloud className="w-3.5 h-3.5 text-emerald-600" />
           )}
@@ -179,6 +183,8 @@ export const Topbar: React.FC<TopbarProps> = ({
               ? 'DB: Tables Missing'
               : dbStatus === 'DISCONNECTED'
               ? 'DB: Offline'
+              : dbStatus === 'OFFLINE_MODE'
+              ? 'Local Mode'
               : 'Live Sync'}
           </span>
         </button>

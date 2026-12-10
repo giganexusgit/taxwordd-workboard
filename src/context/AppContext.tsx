@@ -23,6 +23,7 @@ import {
   mapNotificationRowToNotification,
   mapActivityRowToActivity,
 } from '../services/supabaseDb';
+import { invoiceApi } from '../services/invoiceApi';
 import {
   normalizeTaskAssignment,
   mergeTaskWithTimestamp,
@@ -362,6 +363,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(curr);
     currentUserRef.current = curr;
 
+    // If Admin is already logged in on a new tab without a sessionStorage invoice token,
+    // authenticate via Supabase Auth JWT (if present) or request token from sibling tab.
+    if (isSupabaseConfigured && curr?.role === 'ADMIN' && !invoiceApi.hasValidToken()) {
+      invoiceApi.authenticate(curr.id).then((ok) => {
+        if (ok) {
+          storageService.syncWithSupabase();
+        } else if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('ledgerline:invoice-token-sync');
+          bc.postMessage({ type: 'REQUEST_TOKEN', userId: curr.id });
+          bc.close();
+        }
+      });
+    }
+
     // ── Live popup toast for new notifications ──────────────────────────────
     if (curr) {
       const userNotifs = allNotifs.filter((n) => n.userId === curr.id && !n.read);
@@ -595,6 +610,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .subscribe()
       : null;
 
+    // Content-free Broadcast listener for cross-browser invoice synchronization
+    const invoiceSyncChannel = isSupabaseConfigured
+      ? supabase
+          .channel('ledgerline:invoice-sync')
+          .on('broadcast', { event: 'sync_required' }, () => {
+            if (invoiceApi.hasValidToken()) {
+              storageService.syncWithSupabase();
+            }
+          })
+          .subscribe()
+      : null;
+
+    // Same-origin tab-to-tab token sync (keeps token in sessionStorage, never localStorage)
+    const tokenBc =
+      isSupabaseConfigured && typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel('ledgerline:invoice-token-sync')
+        : null;
+    if (tokenBc) {
+      tokenBc.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'REQUEST_TOKEN') {
+          const active = currentUserRef.current;
+          const payload = invoiceApi.getTokenWithExpiry();
+          if (active?.role === 'ADMIN' && active.id === msg.userId && payload) {
+            tokenBc.postMessage({
+              type: 'TOKEN_RESPONSE',
+              userId: active.id,
+              token: payload.token,
+              expiresAt: payload.expiresAt,
+            });
+          }
+        } else if (msg.type === 'TOKEN_RESPONSE') {
+          const active = currentUserRef.current;
+          if (active?.role === 'ADMIN' && active.id === msg.userId && !invoiceApi.hasValidToken() && msg.token) {
+            invoiceApi.setToken(msg.token, msg.expiresAt);
+            storageService.syncWithSupabase();
+          }
+        } else if (msg.type === 'CLEAR_TOKEN') {
+          invoiceApi.clearToken();
+        }
+      };
+    }
+
     // Fast sync when window gains focus or tab becomes visible
     const handleVisibilityOrFocus = () => {
       if (isSupabaseConfigured && typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -620,6 +679,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       if (channel) {
         supabase.removeChannel(channel);
+      }
+      if (invoiceSyncChannel) {
+        supabase.removeChannel(invoiceSyncChannel);
+      }
+      if (tokenBc) {
+        tokenBc.close();
       }
     };
   }, [refreshAllState]);
@@ -647,6 +712,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = await authService.signInWithEmail(email, password);
     if (res.success && res.user) {
       setCurrentUser(res.user);
+      if (res.user.role === 'ADMIN') {
+        invoiceApi.authenticate(res.user.id, password).then((ok) => {
+          if (ok) storageService.syncWithSupabase();
+        });
+      }
       updateRoute(getDefaultRouteForRole(res.user.role));
     } else {
       showToast('Authentication Failed', res.errorMessage || 'Invalid email or password', 'error');
@@ -682,6 +752,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = await authService.login(userId, pin);
     if (res.success && res.user) {
       setCurrentUser(res.user);
+      if (res.user.role === 'ADMIN') {
+        invoiceApi.authenticate(res.user.id, pin).then((ok) => {
+          if (ok) storageService.syncWithSupabase();
+        });
+      }
       updateRoute(getDefaultRouteForRole(res.user.role));
     } else {
       showToast('Authentication Failed', res.errorMessage || 'Invalid credentials or PIN entered', 'error');
@@ -691,6 +766,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = async () => {
     setToasts([]);
+    invoiceApi.clearToken();
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel('ledgerline:invoice-token-sync');
+      bc.postMessage({ type: 'CLEAR_TOKEN' });
+      bc.close();
+    }
     await authService.logout();
     setCurrentUser(null);
     updateRoute('/login');
@@ -699,6 +780,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const switchUser = async (userId: string) => {
     setToasts([]);
+    invoiceApi.clearToken();
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel('ledgerline:invoice-token-sync');
+      bc.postMessage({ type: 'CLEAR_TOKEN' });
+      bc.close();
+    }
     const user = await authService.switchUser(userId);
     if (user) {
       setCurrentUser(user);

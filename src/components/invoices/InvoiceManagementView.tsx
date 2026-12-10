@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Invoice } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { invoiceApi } from '../../services/invoiceApi';
+import { storageService } from '../../services/storageService';
 import { InvoiceDashboardView, InvoiceTab } from './InvoiceDashboardView';
 import { AllInvoicesView } from './AllInvoicesView';
 import { CreateInvoiceView } from './CreateInvoiceView';
@@ -20,10 +23,33 @@ import {
   BarChart3,
   Settings,
   IndianRupee,
+  Lock,
 } from 'lucide-react';
 
 export const InvoiceManagementView: React.FC = () => {
-  const { invoices } = useApp();
+  const { invoices, currentUser, showToast } = useApp();
+  const [unlockPin, setUnlockPin] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
+  const [tokenReady, setTokenReady] = useState(() => invoiceApi.hasValidToken());
+
+  const needsReauth =
+    isSupabaseConfigured && currentUser?.role === 'ADMIN' && !tokenReady && !invoiceApi.hasValidToken();
+
+  const handleUnlockInvoiceSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !unlockPin.trim()) return;
+    setUnlocking(true);
+    const ok = await invoiceApi.authenticate(currentUser.id, unlockPin.trim());
+    setUnlocking(false);
+    if (ok) {
+      setUnlockPin('');
+      setTokenReady(true);
+      await storageService.syncWithSupabase();
+      showToast('Invoice Sync Unlocked', 'Cloud invoice synchronization is now active.', 'success');
+    } else {
+      showToast('Verification Failed', 'Invalid PIN or too many failed attempts.', 'error');
+    }
+  };
 
   const [activeTab, setActiveTab] = useState<InvoiceTab>('dashboard');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
@@ -78,6 +104,41 @@ export const InvoiceManagementView: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-20 sm:pb-6">
+      {needsReauth && (
+        <form
+          onSubmit={handleUnlockInvoiceSession}
+          className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2.5 text-amber-900">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
+              <Lock className="w-4 h-4 text-amber-700" />
+            </div>
+            <div>
+              <p className="font-bold">Re-verify PIN to Sync Cloud Invoices</p>
+              <p className="text-[11px] text-amber-800">
+                Your browser session was restored from local storage. Enter your Admin PIN to unlock cloud invoice access.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <input
+              type="password"
+              inputMode="numeric"
+              placeholder="Enter Admin PIN"
+              value={unlockPin}
+              onChange={(e) => setUnlockPin(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs w-36 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+            />
+            <button
+              type="submit"
+              disabled={unlocking || !unlockPin.trim()}
+              className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold whitespace-nowrap cursor-pointer"
+            >
+              {unlocking ? 'Verifying...' : 'Unlock Sync'}
+            </button>
+          </div>
+        </form>
+      )}
       {/* Sub-navigation Tabs Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-slate-200/80 pb-2.5">
         <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/60 overflow-x-auto no-scrollbar sm:flex-wrap">
