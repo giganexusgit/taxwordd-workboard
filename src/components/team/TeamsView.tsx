@@ -254,14 +254,14 @@ export const TeamsView: React.FC<TeamsViewProps> = ({ onSwitchToEmployees }) => 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3 px-4">Team Name</th>
-                  <th className="py-3 px-3">Department &amp; Members</th>
-                  <th className="py-3 px-3">Description</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 min-w-[140px]">Progress</th>
-                  <th className="py-3 px-3 text-center">Active Tasks</th>
-                  <th className="py-3 px-3 text-center">Deliverables</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Team Name</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Department &amp; Members</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Description</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-3 whitespace-nowrap min-w-[120px]">Progress</th>
+                  <th className="py-3 px-3 text-center whitespace-nowrap">Active Tasks</th>
+                  <th className="py-3 px-3 text-center whitespace-nowrap">Deliverables</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -288,7 +288,7 @@ export const TeamsView: React.FC<TeamsViewProps> = ({ onSwitchToEmployees }) => 
                     <tr key={team.id} className="hover:bg-slate-50/70 transition-colors group">
                       {/* Team Name & Lead */}
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5 min-w-[160px]">
+                        <div className="flex items-center gap-2.5 min-w-[140px]">
                           <span className={`w-2.5 h-2.5 rounded-full ${colorMeta.dot} shrink-0`} />
                           <div className="min-w-0">
                             <p className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
@@ -303,41 +303,49 @@ export const TeamsView: React.FC<TeamsViewProps> = ({ onSwitchToEmployees }) => 
                       </td>
 
                       {/* Department & Members */}
-                      <td className="py-3 px-3">
-                        <div className="flex flex-col gap-1">
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1.5">
                           {team.department ? (
-                            <span className={`inline-block w-fit px-2 py-0.5 rounded-md text-[10px] font-bold border ${colorMeta.badge}`}>
+                            <span
+                              className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-bold border ${colorMeta.badge}`}
+                            >
                               {team.department}
                             </span>
                           ) : (
                             <span className="text-[11px] text-slate-400 italic">General</span>
                           )}
                           <div className="flex items-center gap-1.5">
-                            <div className="flex items-center -space-x-1.5">
-                              {memberUsers.slice(0, 4).map((m) => (
-                                <div
-                                  key={m.id}
-                                  title={`${m.name} (${m.role})`}
-                                  className="w-5 h-5 rounded-full bg-slate-200 border border-white flex items-center justify-center text-[9px] font-bold text-slate-700"
-                                >
-                                  {m.initials || m.name.slice(0, 2).toUpperCase()}
+                            {memberUsers.length === 0 ? (
+                              <span className="text-[11px] text-slate-400 italic">No members</span>
+                            ) : (
+                              <>
+                                <div className="flex items-center -space-x-1.5">
+                                  {memberUsers.slice(0, 4).map((m) => (
+                                    <div
+                                      key={m.id}
+                                      title={`${m.name} (${m.role})`}
+                                      className="w-6 h-6 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-700 shadow-2xs"
+                                    >
+                                      {m.initials || m.name.slice(0, 2).toUpperCase()}
+                                    </div>
+                                  ))}
+                                  {memberUsers.length > 4 && (
+                                    <div className="w-6 h-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[9px] font-bold text-slate-600 shadow-2xs">
+                                      +{memberUsers.length - 4}
+                                    </div>
+                                  )}
                                 </div>
-                              ))}
-                              {memberUsers.length > 4 && (
-                                <div className="w-5 h-5 rounded-full bg-slate-100 border border-white flex items-center justify-center text-[9px] font-bold text-slate-600">
-                                  +{memberUsers.length - 4}
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-[11px] text-slate-500">
-                              ({memberUsers.length})
-                            </span>
+                                <span className="text-[11px] font-medium text-slate-500">
+                                  ({memberUsers.length})
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </td>
 
                       {/* Description */}
-                      <td className="py-3 px-3 max-w-[230px]">
+                      <td className="py-3 px-3 max-w-[180px]">
                         {team.description ? (
                           <p className="text-xs text-slate-600 truncate" title={team.description}>
                             {team.description}
