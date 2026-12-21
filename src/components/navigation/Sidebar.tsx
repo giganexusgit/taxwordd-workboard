@@ -43,37 +43,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navItems = [
     ...(role === 'ADMIN'
       ? [
-          { label: 'Dashboard', route: '/admin/dashboard', icon: LayoutDashboard },
-          { label: 'Tasks', route: '/admin/tasks', icon: CheckSquare },
-          { label: 'Services', route: '/admin/services', icon: Layers },
-          { label: 'Parties', route: '/admin/projects', icon: FolderKanban },
-          { label: 'Invoice Management', route: '/admin/invoices', icon: FileText },
-          { label: 'Employees', route: '/admin/team', icon: Users },
-          { label: 'Teams', route: '/admin/teams', icon: Users2 },
-          { label: 'Reports', fullLabel: 'Monthly Reports', route: '/admin/reports', icon: FileBarChart2 },
-          { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
-          { label: 'Settings', route: '/admin/settings', icon: Settings },
-        ]
+        { label: 'Dashboard', route: '/admin/dashboard', icon: LayoutDashboard },
+        { label: 'Invoice Management', route: '/admin/invoices', icon: FileText },
+        { label: 'Services', route: '/admin/services', icon: Layers },
+        { label: 'Parties', route: '/admin/projects', icon: FolderKanban },
+        { label: 'Tasks', route: '/admin/tasks', icon: CheckSquare },
+        { label: 'Employees', route: '/admin/team', icon: Users },
+        { label: 'Teams', route: '/admin/teams', icon: Users2 },
+        { label: 'Reports', fullLabel: 'Monthly Reports', route: '/admin/reports', icon: FileBarChart2 },
+        { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
+        { label: 'Settings', route: '/admin/settings', icon: Settings },
+      ]
       : []),
     ...(role === 'MANAGER'
       ? [
-          { label: 'Dashboard', route: '/manager/dashboard', icon: LayoutDashboard },
-          { label: 'Tasks', route: '/manager/tasks', icon: CheckSquare },
-          { label: 'Parties', route: '/manager/projects', icon: FolderKanban },
-          { label: 'Employees', route: '/manager/team', icon: Users },
-          { label: 'Teams', route: '/manager/teams', icon: Users2 },
-          { label: 'Reports', fullLabel: 'Monthly Reports', route: '/manager/reports', icon: FileBarChart2 },
-          { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
-          { label: 'Profile', route: '/employee/profile', icon: UserCheck },
-        ]
+        { label: 'Dashboard', route: '/manager/dashboard', icon: LayoutDashboard },
+        { label: 'Tasks', route: '/manager/tasks', icon: CheckSquare },
+        { label: 'Parties', route: '/manager/projects', icon: FolderKanban },
+        { label: 'Employees', route: '/manager/team', icon: Users },
+        { label: 'Teams', route: '/manager/teams', icon: Users2 },
+        { label: 'Reports', fullLabel: 'Monthly Reports', route: '/manager/reports', icon: FileBarChart2 },
+        { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
+        { label: 'Profile', route: '/employee/profile', icon: UserCheck },
+      ]
       : []),
     ...(role === 'EMPLOYEE'
       ? [
-          { label: 'My Tasks', route: '/employee/tasks', icon: CheckSquare },
-          { label: 'Summary', fullLabel: 'Monthly Summary', route: '/employee/monthly-summary', icon: FileBarChart2 },
-          { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
-          { label: 'Profile', route: '/employee/profile', icon: UserCheck },
-        ]
+        { label: 'My Tasks', route: '/employee/tasks', icon: CheckSquare },
+        { label: 'Summary', fullLabel: 'Monthly Summary', route: '/employee/monthly-summary', icon: FileBarChart2 },
+        { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
+        { label: 'Profile', route: '/employee/profile', icon: UserCheck },
+      ]
       : []),
   ];
 
@@ -94,17 +94,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         id="app-sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-white border-r border-slate-200/80 transition-[width,transform] duration-200 ease-in-out lg:translate-x-0 ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        } ${isCollapsed ? 'w-64 lg:w-[72px]' : 'w-64'}`}
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-white border-r border-slate-200/80 transition-[width,transform] duration-200 ease-in-out lg:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          } ${isCollapsed ? 'w-64 lg:w-[72px]' : 'w-64'}`}
       >
         {/* Top Branding & Toggle Bar */}
         <div
-          className={`border-b border-slate-100 flex items-center transition-all ${
-            isCollapsed
-              ? 'px-2.5 py-3.5 justify-between lg:justify-center'
-              : 'px-4 py-3.5 justify-between'
-          }`}
+          className={`border-b border-slate-100 flex items-center transition-all ${isCollapsed
+            ? 'px-2.5 py-3.5 justify-between lg:justify-center'
+            : 'px-4 py-3.5 justify-between'
+            }`}
         >
           {/* Desktop Collapsed view */}
           {isCollapsed ? (
@@ -170,9 +168,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation Section */}
         <nav
-          className={`flex-1 py-3 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
-            isCollapsed ? 'px-1.5 space-y-0.5' : 'px-3 space-y-1'
-          }`}
+          className={`flex-1 py-3 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${isCollapsed ? 'px-1.5 space-y-0.5' : 'px-3 space-y-1'
+            }`}
         >
           {/* Section Header (Expanded only) */}
           {!isCollapsed && (
@@ -194,19 +191,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   id={`nav-link-mini-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                   onClick={() => handleNavClick(item.route)}
                   title={`${item.fullLabel || item.label}${item.badge ? ` (${item.badge} unread)` : ''}`}
-                  className={`relative w-full flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all group cursor-pointer ${
-                    isActive
-                      ? 'bg-blue-50/90 text-blue-700 font-bold shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 font-medium'
-                  }`}
+                  className={`relative w-full flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all group cursor-pointer ${isActive
+                    ? 'bg-blue-50/90 text-blue-700 font-bold shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 font-medium'
+                    }`}
                 >
                   <div className="relative flex items-center justify-center">
                     <Icon
-                      className={`w-5 h-5 transition-transform duration-150 group-hover:scale-110 ${
-                        isActive
-                          ? 'text-blue-600 stroke-[2.25]'
-                          : 'text-slate-500 group-hover:text-slate-800 stroke-[1.75]'
-                      }`}
+                      className={`w-5 h-5 transition-transform duration-150 group-hover:scale-110 ${isActive
+                        ? 'text-blue-600 stroke-[2.25]'
+                        : 'text-slate-500 group-hover:text-slate-800 stroke-[1.75]'
+                        }`}
                     />
                     {item.badge !== undefined && item.badge > 0 && (
                       <span className="absolute -top-1.5 -right-2 px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-blue-600 text-white leading-none shadow-2xs border border-white">
@@ -227,17 +222,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={item.route}
                 id={`nav-link-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                 onClick={() => handleNavClick(item.route)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-blue-50/90 text-blue-700 font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${isActive
+                  ? 'bg-blue-50/90 text-blue-700 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-blue-600 stroke-[2.25]' : 'text-slate-400 stroke-[1.75]'
-                    }`}
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600 stroke-[2.25]' : 'text-slate-400 stroke-[1.75]'
+                      }`}
                   />
                   <span className="truncate">{displayLabel}</span>
                 </div>
@@ -258,9 +251,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               id="btn-sidebar-quick-toggle"
               onClick={onToggleCollapse}
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className={`w-full py-1.5 rounded-lg flex items-center justify-center gap-2 text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer ${
-                isCollapsed ? 'px-1' : 'px-3'
-              }`}
+              className={`w-full py-1.5 rounded-lg flex items-center justify-center gap-2 text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer ${isCollapsed ? 'px-1' : 'px-3'
+                }`}
             >
               {isCollapsed ? (
                 <ChevronRight className="w-4 h-4" />
@@ -307,13 +299,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <p className="text-xs font-semibold text-slate-900 truncate">{currentUser.name}</p>
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`inline-block text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                          currentUser.role === 'ADMIN'
-                            ? 'bg-purple-100 text-purple-700'
-                            : currentUser.role === 'MANAGER'
+                        className={`inline-block text-[10px] font-bold px-1.5 py-0.2 rounded ${currentUser.role === 'ADMIN'
+                          ? 'bg-purple-100 text-purple-700'
+                          : currentUser.role === 'MANAGER'
                             ? 'bg-blue-100 text-blue-700'
                             : 'bg-emerald-100 text-emerald-700'
-                        }`}
+                          }`}
                       >
                         {currentUser.role}
                       </span>

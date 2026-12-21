@@ -888,7 +888,9 @@ export class SupabaseDbService {
     if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return null;
     const res = await invoiceApi.invoke('sync_all');
     if (!res.ok || !Array.isArray(res.invoices)) return null;
-    return res.invoices.map(mapInvoiceRowToInvoice);
+    return res.invoices
+      .map(mapInvoiceRowToInvoice)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }
 
   public async upsertInvoice(

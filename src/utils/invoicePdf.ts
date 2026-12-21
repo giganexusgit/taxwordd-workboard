@@ -55,6 +55,7 @@ export function openInvoicePrintWindow(
       font-size: 12px;
       line-height: 1.5;
       background: #fff;
+      text-transform: uppercase;
     }
     .header {
       display: flex;

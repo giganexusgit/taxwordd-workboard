@@ -2,19 +2,37 @@ import React, { useState, useEffect } from 'react';
 import { InvoiceSettings } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { PAYMENT_TERMS_OPTIONS, TAX_RATE_OPTIONS, INDIAN_STATES } from '../../data/seedInvoices';
+import {
+  sanitizePhoneInput,
+  normalizePrefilledPhone,
+  isValidTenDigitPhone,
+} from '../../utils/phoneUtils';
 import { Save } from 'lucide-react';
 
 export const InvoiceSettingsView: React.FC = () => {
   const { invoiceSettings, saveInvoiceSettings } = useApp();
-  const [form, setForm] = useState<InvoiceSettings>(invoiceSettings);
+  const [form, setForm] = useState<InvoiceSettings>(() => ({
+    ...invoiceSettings,
+    firmPhone: normalizePrefilledPhone(invoiceSettings.firmPhone),
+  }));
   const [saving, setSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
 
   useEffect(() => {
-    setForm(invoiceSettings);
+    setForm({
+      ...invoiceSettings,
+      firmPhone: normalizePrefilledPhone(invoiceSettings.firmPhone),
+    });
+    setPhoneError('');
   }, [invoiceSettings]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidTenDigitPhone(form.firmPhone)) {
+      setPhoneError('Phone number must be exactly 10 digits.');
+      return;
+    }
+    setPhoneError('');
     setSaving(true);
     await saveInvoiceSettings(form);
     setSaving(false);
@@ -87,11 +105,28 @@ export const InvoiceSettingsView: React.FC = () => {
           <div>
             <label className="block font-bold text-slate-700 mb-1">Phone</label>
             <input
-              type="text"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              minLength={10}
+              pattern="\d{10}"
+              placeholder="10-digit phone number"
               value={form.firmPhone}
-              onChange={(e) => setForm({ ...form, firmPhone: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              onChange={(e) => {
+                setPhoneError('');
+                setForm({ ...form, firmPhone: sanitizePhoneInput(e.target.value) });
+              }}
+              className={`w-full px-3 py-2 rounded-xl border text-xs ${
+                phoneError || (form.firmPhone.length > 0 && form.firmPhone.length < 10)
+                  ? 'border-rose-300'
+                  : 'border-slate-200'
+              }`}
             />
+            {(phoneError || (form.firmPhone.length > 0 && form.firmPhone.length < 10)) && (
+              <p className="mt-1 text-[11px] text-rose-600">
+                {phoneError || `Phone number must be 10 digits (${form.firmPhone.length}/10)`}
+              </p>
+            )}
           </div>
           <div className="sm:col-span-2 lg:col-span-3">
             <label className="block font-bold text-slate-700 mb-1">Billing Address</label>

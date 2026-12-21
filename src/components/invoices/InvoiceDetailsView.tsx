@@ -131,7 +131,7 @@ export const InvoiceDetailsView: React.FC<InvoiceDetailsViewProps> = ({
       </div>
 
       {/* Invoice Document Card */}
-      <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-6 text-xs">
+      <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-6 text-xs uppercase">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-1">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">

@@ -7,6 +7,11 @@ import { formatINR } from './invoiceUtils';
 import { generateId } from '../../utils/idUtils';
 import { getLocalDateString } from '../../utils/dateUtils';
 import {
+  sanitizePhoneInput,
+  normalizePrefilledPhone,
+  isValidTenDigitPhone,
+} from '../../utils/phoneUtils';
+import {
   Search,
   ChevronDown,
   Plus,
@@ -119,7 +124,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
       setBillingAddress(editingInvoice.billingAddress || '');
       setGstin(editingInvoice.gstin || '');
       setState(editingInvoice.state || '');
-      setContactNumber(editingInvoice.contactNumber || '');
+      setContactNumber(normalizePrefilledPhone(editingInvoice.contactNumber));
       setEmail(editingInvoice.email || '');
       setInvoiceNumber(editingInvoice.invoiceNumber);
       setInvoiceDate(editingInvoice.invoiceDate);
@@ -176,7 +181,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
     setGstin(proj.gstin || '');
     setState(proj.state || '');
     if (proj.state) setPlaceOfSupply(proj.state);
-    setContactNumber(proj.contactNumber || '');
+    setContactNumber(normalizePrefilledPhone(proj.contactNumber));
     setEmail(proj.email || '');
     setDropdownOpen(false);
     setClientSearch('');
@@ -252,6 +257,10 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
     }
     if (!invoiceNumber.trim()) {
       reportValidationError('Invoice number is required.');
+      return;
+    }
+    if (!isValidTenDigitPhone(contactNumber)) {
+      reportValidationError('Contact number must be exactly 10 digits.');
       return;
     }
     if (items.some((it) => !it.serviceId && !it.serviceName.trim())) {
@@ -476,12 +485,25 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
           <div>
             <label className="block font-bold text-slate-700 mb-1">Contact Number</label>
             <input
-              type="text"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              minLength={10}
+              pattern="\d{10}"
               value={contactNumber}
-              onChange={(e) => setContactNumber(e.target.value)}
-              placeholder="Phone / Mobile"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 text-xs"
+              onChange={(e) => setContactNumber(sanitizePhoneInput(e.target.value))}
+              placeholder="10-digit mobile number"
+              className={`w-full px-3 py-2 rounded-xl border focus:outline-hidden focus:ring-2 text-xs ${
+                contactNumber.length > 0 && contactNumber.length < 10
+                  ? 'border-rose-300 focus:ring-rose-500/20'
+                  : 'border-slate-200 focus:ring-blue-500/20'
+              }`}
             />
+            {contactNumber.length > 0 && contactNumber.length < 10 && (
+              <p className="mt-1 text-[11px] text-rose-600">
+                Contact number must be 10 digits ({contactNumber.length}/10)
+              </p>
+            )}
           </div>
           <div>
             <label className="block font-bold text-slate-700 mb-1">Email Address</label>

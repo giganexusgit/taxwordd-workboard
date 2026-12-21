@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Project, ProjectStatus } from '../../types';
+import {
+  sanitizePhoneInput,
+  normalizePrefilledPhone,
+  isValidTenDigitPhone,
+} from '../../utils/phoneUtils';
 import { X, AlertCircle } from 'lucide-react';
 
 interface ProjectModalProps {
@@ -27,7 +32,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
       setProjectName(project.projectName);
       setClientName(project.clientName);
       setStatus(project.status);
-      setWhatsappNumber(project.whatsappNumber || '');
+      setWhatsappNumber(normalizePrefilledPhone(project.whatsappNumber));
       setDescription(project.description || '');
       setError('');
     } else {
@@ -48,6 +53,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
 
     if (!projectName.trim()) return setError('Project name is required');
     if (!clientName.trim()) return setError('Client name is required');
+    if (!isValidTenDigitPhone(whatsappNumber)) {
+      return setError('WhatsApp number must be exactly 10 digits');
+    }
 
     setLoading(true);
     let res;
@@ -170,11 +178,24 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
             <input
               id="input-project-whatsapp"
               type="tel"
-              placeholder="e.g. +91 98765 43210"
+              inputMode="numeric"
+              maxLength={10}
+              minLength={10}
+              pattern="\d{10}"
+              placeholder="10-digit mobile number"
               value={whatsappNumber}
-              onChange={(e) => setWhatsappNumber(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-xs"
+              onChange={(e) => setWhatsappNumber(sanitizePhoneInput(e.target.value))}
+              className={`w-full px-3 py-2 rounded-xl border focus:outline-hidden focus:ring-2 text-xs ${
+                whatsappNumber.length > 0 && whatsappNumber.length < 10
+                  ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
+                  : 'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500'
+              }`}
             />
+            {whatsappNumber.length > 0 && whatsappNumber.length < 10 && (
+              <p className="mt-1 text-[11px] text-rose-600">
+                WhatsApp number must be 10 digits ({whatsappNumber.length}/10)
+              </p>
+            )}
           </div>
 
           <div>

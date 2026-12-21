@@ -229,110 +229,126 @@ export const ServicesView: React.FC = () => {
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredServices.map((srv) => {
-            const isActive = srv.status === 'ACTIVE';
-            const subCount = srv.subServices.length;
+        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="py-3 px-4">Service Name</th>
+                  <th className="py-3 px-3">Category</th>
+                  <th className="py-3 px-3">Description</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3 text-center">Sub-services</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredServices.map((srv) => {
+                  const isActive = srv.status === 'ACTIVE';
+                  const subCount = srv.subServices.length;
 
-            return (
-              <div
-                key={srv.id}
-                className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:shadow-md hover:border-blue-200/80 flex flex-col justify-between group transition-all duration-200 relative"
-              >
-                <div>
-                  {/* Card Top: Icon, Name, Category & Status */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                          <ServiceIcon icon={srv.icon} className="w-4 h-4" />
+                  return (
+                    <tr key={srv.id} className="hover:bg-slate-50/70 transition-colors group">
+                      {/* Service Name */}
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5 min-w-[180px]">
+                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                            <ServiceIcon icon={srv.icon} className="w-4 h-4" />
+                          </div>
+                          <span className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate max-w-[220px]">
+                            {srv.name}
+                          </span>
                         </div>
-                        <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                          {srv.name}
-                        </h3>
-                      </div>
+                      </td>
 
-                      <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                        <Tag className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span className="truncate">
-                          Category: <strong className="text-slate-800 font-semibold">{srv.category}</strong>
+                      {/* Category */}
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                          <Tag className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{srv.category}</span>
                         </span>
-                      </div>
-                    </div>
+                      </td>
 
-                    <div className="shrink-0">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border ${
-                          isActive
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-100 text-slate-600 border-slate-200'
-                        }`}
-                      >
+                      {/* Description */}
+                      <td className="py-3 px-3 max-w-[280px]">
+                        {srv.description ? (
+                          <p className="text-xs text-slate-600 truncate" title={srv.description}>
+                            {srv.description}
+                          </p>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">
+                            No description provided
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Status */}
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border ${
+                            isActive
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
                           }`}
-                        />
-                        {isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </div>
-                  </div>
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isActive ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          {isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
 
-                  {/* Short Description */}
-                  {srv.description ? (
-                    <p className="text-xs text-slate-600 mt-3 line-clamp-2 leading-relaxed bg-slate-50/60 p-2.5 rounded-xl border border-slate-100">
-                      {srv.description}
-                    </p>
-                  ) : (
-                    <div className="mt-3 text-[11px] text-slate-400 italic">
-                      No description provided
-                    </div>
-                  )}
+                      {/* Sub-services Count */}
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                          {subCount} {subCount === 1 ? 'sub-service' : 'sub-services'}
+                        </span>
+                      </td>
 
-                  {/* Sub-services Count */}
-                  <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">
-                      {subCount} {subCount === 1 ? 'sub-service' : 'sub-services'}
-                    </span>
-                  </div>
-                </div>
+                      {/* Actions */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setViewingService(srv)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                            title="View Service"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </button>
 
-                {/* Card Footer Actions */}
-                <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setViewingService(srv)}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors py-1 cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>View</span>
-                  </button>
+                          {canManageServices && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEdit(srv)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                title="Edit Service"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
 
-                  {canManageServices && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(srv)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                        title="Edit Service"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDeletingService(srv)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                        title="Delete Service"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                              <button
+                                type="button"
+                                onClick={() => setDeletingService(srv)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Delete Service"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

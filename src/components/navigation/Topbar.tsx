@@ -116,9 +116,9 @@ export const Topbar: React.FC<TopbarProps> = ({
   return (
     <header
       id="app-topbar"
-      className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between no-print"
+      className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 no-print"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         {/* Mobile-only toggle navigation drawer (desktop uses sidebar's YouTube-style toggle) */}
         <button
           id="btn-topbar-sidebar-toggle"
@@ -142,7 +142,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         {/* Cloud Sync Status Pill */}
         <button
           id="btn-topbar-cloud-sync"
@@ -155,7 +155,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               ? 'Cannot connect to Supabase database. Click to retry.'
               : 'Synchronized with Supabase PostgreSQL cloud'
           }
-          className={`hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium shadow-2xs transition-colors cursor-pointer ${
+          className={`hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             dbStatus === 'SCHEMA_PENDING'
               ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
               : dbStatus === 'DISCONNECTED'
@@ -190,7 +190,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         </button>
 
         {/* Date context display */}
-        <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600">
+        <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 whitespace-nowrap shrink-0">
           <Calendar className="w-3.5 h-3.5 text-slate-400" />
           <span>{new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</span>
         </div>
@@ -201,7 +201,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             <button
               id="btn-switch-account-menu"
               onClick={() => setShowRoleMenu(!showRoleMenu)}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span className="hidden sm:inline">Active:</span>
@@ -255,7 +255,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         ) : (
           <div
             id="badge-employee-active-account"
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs select-none pointer-events-none"
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs select-none pointer-events-none whitespace-nowrap shrink-0"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span className="hidden sm:inline">Active:</span>
@@ -392,7 +392,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           <button
             id="btn-topbar-create-task"
             onClick={onOpenCreateTask}
-            className="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
+            className="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Create Task</span>

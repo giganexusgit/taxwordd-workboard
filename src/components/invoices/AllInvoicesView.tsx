@@ -32,7 +32,7 @@ interface AllInvoicesViewProps {
   onRecordPayment: (invoice: Invoice) => void;
 }
 
-type SortField = 'invoiceNumber' | 'invoiceDate' | 'dueDate' | 'totalAmount' | 'outstandingAmount';
+type SortField = 'createdAt' | 'invoiceNumber' | 'invoiceDate' | 'dueDate' | 'totalAmount' | 'outstandingAmount';
 
 export const AllInvoicesView: React.FC<AllInvoicesViewProps> = ({
   onCreateInvoice,
@@ -49,7 +49,7 @@ export const AllInvoicesView: React.FC<AllInvoicesViewProps> = ({
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  const [sortField, setSortField] = useState<SortField>('invoiceDate');
+  const [sortField, setSortField] = useState<SortField>('createdAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -93,7 +93,10 @@ export const AllInvoicesView: React.FC<AllInvoicesViewProps> = ({
       } else {
         cmp = String(a[sortField] || '').localeCompare(String(b[sortField] || ''));
       }
-      return sortDir === 'asc' ? cmp : -cmp;
+      if (cmp !== 0) {
+        return sortDir === 'asc' ? cmp : -cmp;
+      }
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
     });
     return list;
   }, [filtered, sortField, sortDir]);

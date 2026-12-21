@@ -7,6 +7,15 @@
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
   }
+
+  /* Lock background page scrolling whenever any modal/drawer popup is open */
+  html:has(.fixed.inset-0.z-50),
+  html:has(.fixed.inset-0.z-\[60\]),
+  body:has(.fixed.inset-0.z-50),
+  body:has(.fixed.inset-0.z-\[60\]) {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
 }
 
 @media print {

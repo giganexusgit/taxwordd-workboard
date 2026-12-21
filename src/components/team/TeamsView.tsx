@@ -249,192 +249,229 @@ export const TeamsView: React.FC<TeamsViewProps> = ({ onSwitchToEmployees }) => 
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredTeams.map((team) => {
-            const colorMeta = COLOR_CLASSES[team.color || 'blue'] || COLOR_CLASSES.blue;
+        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="py-3 px-4">Team Name</th>
+                  <th className="py-3 px-3">Department &amp; Members</th>
+                  <th className="py-3 px-3">Description</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3 min-w-[140px]">Progress</th>
+                  <th className="py-3 px-3 text-center">Active Tasks</th>
+                  <th className="py-3 px-3 text-center">Deliverables</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredTeams.map((team) => {
+                  const colorMeta = COLOR_CLASSES[team.color || 'blue'] || COLOR_CLASSES.blue;
 
-            // Find members
-            const memberUsers = team.memberIds
-              .map((id) => users.find((u) => u.id === id))
-              .filter(Boolean) as User[];
+                  const memberUsers = team.memberIds
+                    .map((id) => users.find((u) => u.id === id))
+                    .filter(Boolean) as User[];
 
-            const leadUser = team.leadId
-              ? users.find((u) => u.id === team.leadId)
-              : null;
+                  const leadUser = team.leadId
+                    ? users.find((u) => u.id === team.leadId)
+                    : null;
 
-            // Calculate task workload for members in this team
-            const teamMemberIds = new Set(team.memberIds);
-            const teamTasks = tasks.filter((t) => t.assignedEmployeeId && teamMemberIds.has(t.assignedEmployeeId));
-            const activeTasks = teamTasks.filter((t) => t.status !== 'DONE').length;
-            const completedTasks = teamTasks.filter((t) => t.status === 'DONE').length;
-            const blockedTasks = teamTasks.filter((t) => t.status === 'BLOCKED').length;
+                  const teamMemberIds = new Set(team.memberIds);
+                  const teamTasks = tasks.filter((t) => t.assignedEmployeeId && teamMemberIds.has(t.assignedEmployeeId));
+                  const totalTeamTasks = teamTasks.length;
+                  const activeTasks = teamTasks.filter((t) => t.status !== 'DONE').length;
+                  const completedTasks = teamTasks.filter((t) => t.status === 'DONE').length;
+                  const blockedTasks = teamTasks.filter((t) => t.status === 'BLOCKED').length;
+                  const pct = totalTeamTasks > 0 ? Math.round((completedTasks / totalTeamTasks) * 100) : 0;
 
-            return (
-              <div
-                key={team.id}
-                className={`p-5 rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:shadow-md ${colorMeta.border} flex flex-col justify-between group transition-all duration-200 relative`}
-              >
-                <div>
-                  {/* Top: Team Name & Department Badge */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2.5 h-2.5 rounded-full ${colorMeta.dot} shrink-0`} />
-                        <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                          {team.name}
-                        </h3>
-                      </div>
-
-                      {team.department && (
-                        <div className="mt-1.5 flex items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${colorMeta.badge}`}
-                          >
-                            {team.department}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {canManage && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={() => handleOpenEdit(team)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                          title="Edit Team"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        {confirmDeleteId === team.id ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => handleDeleteTeam(team.id)}
-                              className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] shadow-xs cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                            <button
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] cursor-pointer"
-                            >
-                              ✕
-                            </button>
+                  return (
+                    <tr key={team.id} className="hover:bg-slate-50/70 transition-colors group">
+                      {/* Team Name & Lead */}
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5 min-w-[160px]">
+                          <span className={`w-2.5 h-2.5 rounded-full ${colorMeta.dot} shrink-0`} />
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                              {team.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate">
+                              <ShieldCheck className="w-3 h-3 text-blue-600 shrink-0" />
+                              <span>{leadUser ? `Lead: ${leadUser.name}` : 'No designated lead'}</span>
+                            </p>
                           </div>
-                        ) : (
-                          <button
-                            onClick={() => setConfirmDeleteId(team.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Delete Team"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                        </div>
+                      </td>
 
-                  {/* Description */}
-                  {team.description ? (
-                    <p className="text-xs text-slate-600 mt-2.5 line-clamp-2 leading-relaxed bg-slate-50/60 p-2.5 rounded-xl border border-slate-100">
-                      {team.description}
-                    </p>
-                  ) : (
-                    <div className="mt-2.5 text-[11px] text-slate-400 italic">
-                      Specialized functional pod for client deliverables
-                    </div>
-                  )}
-
-                  {/* Team Lead Indicator */}
-                  <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Team Lead:</span>
-                    </span>
-                    {leadUser ? (
-                      <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[9px] flex items-center justify-center">
-                          {leadUser.initials || leadUser.name.slice(0, 2).toUpperCase()}
-                        </span>
-                        <span className="truncate max-w-[130px]">{leadUser.name}</span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-400 text-[11px] italic">No designated lead</span>
-                    )}
-                  </div>
-
-                  {/* Member Avatar Stack */}
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      Members ({memberUsers.length}):
-                    </span>
-                    <div className="flex items-center -space-x-1.5 overflow-hidden py-1">
-                      {memberUsers.length === 0 ? (
-                        <span className="text-[11px] text-slate-400 italic">No members assigned</span>
-                      ) : (
-                        <>
-                          {memberUsers.slice(0, 5).map((m) => (
-                            <div
-                              key={m.id}
-                              title={`${m.name} (${m.role})`}
-                              className="w-6 h-6 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-700 shadow-2xs"
-                            >
-                              {m.initials || m.name.slice(0, 2).toUpperCase()}
-                            </div>
-                          ))}
-                          {memberUsers.length > 5 && (
-                            <div className="w-6 h-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[9px] font-bold text-slate-600 shadow-2xs">
-                              +{memberUsers.length - 5}
-                            </div>
+                      {/* Department & Members */}
+                      <td className="py-3 px-3">
+                        <div className="flex flex-col gap-1">
+                          {team.department ? (
+                            <span className={`inline-block w-fit px-2 py-0.5 rounded-md text-[10px] font-bold border ${colorMeta.badge}`}>
+                              {team.department}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">General</span>
                           )}
-                        </>
-                      )}
-                    </div>
-                  </div>
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex items-center -space-x-1.5">
+                              {memberUsers.slice(0, 4).map((m) => (
+                                <div
+                                  key={m.id}
+                                  title={`${m.name} (${m.role})`}
+                                  className="w-5 h-5 rounded-full bg-slate-200 border border-white flex items-center justify-center text-[9px] font-bold text-slate-700"
+                                >
+                                  {m.initials || m.name.slice(0, 2).toUpperCase()}
+                                </div>
+                              ))}
+                              {memberUsers.length > 4 && (
+                                <div className="w-5 h-5 rounded-full bg-slate-100 border border-white flex items-center justify-center text-[9px] font-bold text-slate-600">
+                                  +{memberUsers.length - 4}
+                                </div>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-slate-500">
+                              ({memberUsers.length})
+                            </span>
+                          </div>
+                        </div>
+                      </td>
 
-                  {/* Deliverables Metrics */}
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
-                    <div className="p-2 rounded-xl bg-slate-50/70 border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Active</span>
-                      <p className="text-xs font-extrabold text-blue-600 mt-0.5">{activeTasks}</p>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-50/70 border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Blocked</span>
-                      <p className={`text-xs font-extrabold mt-0.5 ${blockedTasks > 0 ? 'text-orange-600' : 'text-slate-700'}`}>
-                        {blockedTasks}
-                      </p>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-50/70 border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Done</span>
-                      <p className="text-xs font-extrabold text-emerald-600 mt-0.5">{completedTasks}</p>
-                    </div>
-                  </div>
-                </div>
+                      {/* Description */}
+                      <td className="py-3 px-3 max-w-[230px]">
+                        {team.description ? (
+                          <p className="text-xs text-slate-600 truncate" title={team.description}>
+                            {team.description}
+                          </p>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">
+                            Specialized functional pod for client deliverables
+                          </span>
+                        )}
+                      </td>
 
-                {/* Card Footer Actions */}
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <button
-                    onClick={() => {
-                      navigateTo(targetTasksRoute, { search: team.name });
-                    }}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors group/btn py-1 cursor-pointer"
-                  >
-                    <span>View Team Tasks</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
-                  </button>
+                      {/* Status */}
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            memberUsers.length > 0
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                              : 'bg-slate-100 text-slate-600 border-slate-200/80'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              memberUsers.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          {memberUsers.length > 0 ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
 
-                  {canManage && (
-                    <button
-                      onClick={() => handleOpenEdit(team)}
-                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
-                    >
-                      Manage Pod
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                      {/* Progress */}
+                      <td className="py-3 px-3">
+                        <div className="w-32">
+                          <div className="flex items-center justify-between text-[11px] mb-1">
+                            <span className="font-bold text-slate-900">{pct}%</span>
+                            <span className="text-slate-400">({completedTasks}/{totalTeamTasks})</span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                pct === 100
+                                  ? 'bg-emerald-500'
+                                  : pct >= 50
+                                  ? 'bg-blue-600'
+                                  : pct > 0
+                                  ? 'bg-blue-500'
+                                  : 'bg-slate-200'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Active Tasks */}
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <div className="inline-flex flex-col items-center gap-1">
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[11px]">
+                            {activeTasks}
+                          </span>
+                          {blockedTasks > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 font-bold text-[10px] border border-orange-200/80">
+                              {blockedTasks} blocked
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Deliverables Count */}
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <button
+                          onClick={() => navigateTo(targetTasksRoute, { search: team.name })}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                          title="View Team Tasks"
+                        >
+                          <span>{totalTeamTasks}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => navigateTo(targetTasksRoute, { search: team.name })}
+                            className="px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                            title="View Team Tasks"
+                          >
+                            View
+                          </button>
+
+                          {canManage && (
+                            <>
+                              <button
+                                onClick={() => handleOpenEdit(team)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                title="Edit Team"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+
+                              {confirmDeleteId === team.id ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    onClick={() => handleDeleteTeam(team.id)}
+                                    className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] shadow-xs cursor-pointer"
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] cursor-pointer"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => setConfirmDeleteId(team.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="Delete Team"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
