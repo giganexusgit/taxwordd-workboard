@@ -38,6 +38,10 @@ export function mapProjectRowToProject(row: any): Project {
     clientName: row.client_name,
     status: row.status,
     description: row.description || '',
+    companyName: row.company_name || undefined,
+    billingAddress: row.billing_address || undefined,
+    gstin: row.gstin || undefined,
+    state: row.state || undefined,
     whatsappNumber: row.whatsapp_number || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -371,9 +375,21 @@ export class SupabaseDbService {
       const payload = {
         ...basePayload,
         whatsapp_number: project.whatsappNumber || null,
+        company_name: project.companyName || null,
+        billing_address: project.billingAddress || null,
+        gstin: project.gstin || null,
+        state: project.state || null,
       };
       let { error } = await supabase.from('projects').upsert(payload, { onConflict: 'id' });
-      if (error && (error.code === 'PGRST204' || error.message?.includes('whatsapp_number'))) {
+      if (
+        error &&
+        (error.code === 'PGRST204' ||
+          error.message?.includes('whatsapp_number') ||
+          error.message?.includes('gstin') ||
+          error.message?.includes('company_name') ||
+          error.message?.includes('billing_address') ||
+          error.message?.includes('state'))
+      ) {
         const retry = await supabase.from('projects').upsert(basePayload, { onConflict: 'id' });
         error = retry.error;
       }

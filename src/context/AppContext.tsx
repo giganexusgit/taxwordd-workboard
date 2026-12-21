@@ -159,6 +159,10 @@ interface AppContextType {
     clientName: string;
     status: ProjectStatus;
     description?: string;
+    companyName?: string;
+    billingAddress?: string;
+    gstin?: string;
+    state?: string;
     whatsappNumber?: string;
   }) => Promise<{ success: boolean; message: string; project?: Project }>;
 

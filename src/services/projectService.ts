@@ -19,6 +19,10 @@ class ProjectService {
       clientName: string;
       status: ProjectStatus;
       description?: string;
+      companyName?: string;
+      billingAddress?: string;
+      gstin?: string;
+      state?: string;
       whatsappNumber?: string;
     },
     actor: User
@@ -37,6 +41,10 @@ class ProjectService {
       clientName: data.clientName.trim(),
       status: data.status,
       description: data.description?.trim(),
+      companyName: data.companyName?.trim() || undefined,
+      billingAddress: data.billingAddress?.trim() || undefined,
+      gstin: data.gstin?.trim().toUpperCase() || undefined,
+      state: data.state?.trim() || undefined,
       whatsappNumber: data.whatsappNumber?.trim() || undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
