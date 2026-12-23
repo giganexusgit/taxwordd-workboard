@@ -34,6 +34,7 @@ export interface CreateInvoicePayload {
   status?: InvoiceStatus;
   notes?: string;
   termsAndConditions?: string;
+  customFields?: Record<string, string | number | boolean>;
 }
 
 export interface RecordPaymentPayload {
@@ -215,6 +216,7 @@ class InvoiceService {
       paymentStatus,
       notes: payload.notes?.trim() || '',
       termsAndConditions: payload.termsAndConditions?.trim() || '',
+      customFields: payload.customFields || {},
       createdById: actor.id,
       createdByName: actor.name,
       createdAt: now,
@@ -346,6 +348,7 @@ class InvoiceService {
       paymentStatus,
       notes: payload.notes?.trim() || '',
       termsAndConditions: payload.termsAndConditions?.trim() || '',
+      customFields: payload.customFields !== undefined ? payload.customFields : (current.customFields || {}),
       updatedAt: new Date().toISOString(),
     };
 

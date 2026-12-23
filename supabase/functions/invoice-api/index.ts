@@ -419,11 +419,13 @@ Deno.serve(async (req: Request, connInfo?: { remoteAddr?: { hostname?: string } 
   try {
     switch (action) {
       case 'sync_all': {
-        const [invRes, payRes, fuRes, setRes] = await Promise.all([
+        const [invRes, payRes, fuRes, setRes, srvRes, cfRes] = await Promise.all([
           supabaseAdmin.from('invoices').select('*').order('created_at', { ascending: false }),
           supabaseAdmin.from('invoice_payments').select('*').order('created_at', { ascending: false }),
           supabaseAdmin.from('invoice_follow_ups').select('*').order('follow_up_date', { ascending: true }),
           supabaseAdmin.from('invoice_settings').select('*').eq('id', 'default').maybeSingle(),
+          supabaseAdmin.from('services').select('*').order('created_at', { ascending: false }),
+          supabaseAdmin.from('custom_field_configs').select('*').order('sort_order', { ascending: true }),
         ]);
 
         if (invRes.error) {
@@ -436,6 +438,8 @@ Deno.serve(async (req: Request, connInfo?: { remoteAddr?: { hostname?: string } 
           payments: payRes.error ? null : payRes.data || [],
           followUps: fuRes.error ? null : fuRes.data || [],
           settings: setRes.error ? null : setRes.data || null,
+          services: srvRes.error ? null : srvRes.data || [],
+          customFieldConfigs: cfRes.error ? null : cfRes.data || [],
           migrationCompleted: Boolean(setRes.data?.local_migration_completed),
           migrationStatus: setRes.data?.local_migration_status || 'NOT_STARTED',
         });
@@ -637,6 +641,53 @@ Deno.serve(async (req: Request, connInfo?: { remoteAddr?: { hostname?: string } 
           .from('invoice_settings')
           .upsert({ ...row, id: 'default' }, { onConflict: 'id' });
         if (error) return jsonResponse({ ok: false, error: error.message }, 400);
+        const broadcastDelivered = await broadcastSyncPing(supabaseUrl, serviceRoleKey);
+        return jsonResponse({ ok: true, broadcastDelivered });
+      }
+
+      case 'upsert_service': {
+        const row = body.row as Record<string, unknown>;
+        if (!row || typeof row.id !== 'string' || typeof row.name !== 'string' || !row.name.trim()) {
+          return jsonResponse({ ok: false, error: 'Invalid service payload.' }, 400);
+        }
+        const { error } = await supabaseAdmin
+          .from('services')
+          .upsert(row, { onConflict: 'id' });
+        if (error) return jsonResponse({ ok: false, error: error.message }, 400);
+        const broadcastDelivered = await broadcastSyncPing(supabaseUrl, serviceRoleKey);
+        return jsonResponse({ ok: true, broadcastDelivered });
+      }
+
+      case 'delete_service': {
+        const id = typeof body.id === 'string' ? body.id : '';
+        if (!id) return jsonResponse({ ok: false, error: 'Service ID required.' }, 400);
+        const { error } = await supabaseAdmin.from('services').delete().eq('id', id);
+        if (error) return jsonResponse({ ok: false, error: error.message }, 400);
+        const broadcastDelivered = await broadcastSyncPing(supabaseUrl, serviceRoleKey);
+        return jsonResponse({ ok: true, broadcastDelivered });
+      }
+
+      case 'save_custom_fields': {
+        const entityType = typeof body.entityType === 'string' ? body.entityType : 'INVOICE';
+        const rows = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]) : [];
+        const allowedTypes = new Set(['text', 'number', 'date', 'dropdown', 'checkbox', 'textarea']);
+        for (const r of rows) {
+          if (typeof r.id !== 'string' || typeof r.label !== 'string' || !r.label.trim() || !allowedTypes.has(String(r.field_type))) {
+            return jsonResponse({ ok: false, error: 'Invalid custom field configuration.' }, 400);
+          }
+        }
+        const { error: delErr } = await supabaseAdmin
+          .from('custom_field_configs')
+          .delete()
+          .eq('entity_type', entityType);
+        if (delErr) return jsonResponse({ ok: false, error: delErr.message }, 400);
+
+        if (rows.length > 0) {
+          const { error: insErr } = await supabaseAdmin
+            .from('custom_field_configs')
+            .insert(rows);
+          if (insErr) return jsonResponse({ ok: false, error: insErr.message }, 400);
+        }
         const broadcastDelivered = await broadcastSyncPing(supabaseUrl, serviceRoleKey);
         return jsonResponse({ ok: true, broadcastDelivered });
       }

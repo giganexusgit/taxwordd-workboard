@@ -18,9 +18,10 @@ interface ProjectModalProps {
   project: Project | null;
   isOpen: boolean;
   onClose: () => void;
+  onCreated?: (project: Project) => void;
 }
 
-export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose }) => {
+export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose, onCreated }) => {
   const { createProject, updateProject, teams } = useApp();
 
   const [entryMode, setEntryMode] = useState<'MANUAL' | 'GST'>('MANUAL');
@@ -139,6 +140,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
     setLoading(false);
 
     if (res.success) {
+      if (!isEditing && res.project && onCreated) {
+        onCreated(res.project);
+      }
       onClose();
     } else {
       setError(res.message);
@@ -174,7 +178,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
             </div>
           )}
 
-          {/* 2-Mode Switcher: Manual Entry vs Fetch via GSTIN */}
+          {/* 2-Mode Switcher & GSTIN Lookup temporarily commented out for later use
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
             <button
               type="button"
@@ -203,7 +207,6 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
             </button>
           </div>
 
-          {/* GSTIN Lookup Section */}
           {entryMode === 'GST' && (
             <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80 space-y-2.5">
               <label htmlFor="input-project-gstin-lookup" className="block font-bold text-slate-800">
@@ -259,6 +262,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onC
               )}
             </div>
           )}
+          */}
 
           <div>
             <label htmlFor="input-project-name" className="block font-bold text-slate-700 mb-1">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Invoice } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { isSupabaseConfigured } from '../../services/supabaseClient';
@@ -73,6 +73,27 @@ export const InvoiceManagementView: React.FC = () => {
     setEditingInvoice(null);
     setActiveTab('create');
   };
+
+  useEffect(() => {
+    const onOpenCreate = () => {
+      setEditingInvoice(null);
+      setActiveTab('create');
+    };
+    const onAddItemOrOpen = () => {
+      if (activeTab === 'create') {
+        window.dispatchEvent(new CustomEvent('taxworldd:add-invoice-item'));
+      } else {
+        setEditingInvoice(null);
+        setActiveTab('create');
+      }
+    };
+    window.addEventListener('taxworldd:open-create-invoice', onOpenCreate);
+    window.addEventListener('taxworldd:add-invoice-item-or-open', onAddItemOrOpen);
+    return () => {
+      window.removeEventListener('taxworldd:open-create-invoice', onOpenCreate);
+      window.removeEventListener('taxworldd:add-invoice-item-or-open', onAddItemOrOpen);
+    };
+  }, [activeTab]);
 
   const handleOpenEdit = (inv: Invoice) => {
     setEditingInvoice(inv);

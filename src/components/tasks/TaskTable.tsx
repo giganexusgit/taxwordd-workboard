@@ -19,6 +19,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Plus,
 } from 'lucide-react';
 
 interface TaskTableProps {
@@ -313,10 +314,23 @@ export const TaskTable: React.FC<TaskTableProps> = ({
           })}
         </div>
 
-        <div className="text-xs text-slate-500 hidden sm:block shrink-0">
-          Showing <strong>{filtered.length}</strong> of <strong>{contextFilteredTasks.length}</strong> tasks
-          {contextFilteredTasks.length !== tasks.length && (
-            <span className="text-slate-400 text-[11px] ml-1">({tasks.length} total)</span>
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="text-xs text-slate-500 hidden sm:block shrink-0">
+            Showing <strong>{filtered.length}</strong> of <strong>{contextFilteredTasks.length}</strong> tasks
+            {contextFilteredTasks.length !== tasks.length && (
+              <span className="text-slate-400 text-[11px] ml-1">({tasks.length} total)</span>
+            )}
+          </div>
+          {onOpenCreateTask && !isEmployeeView && (
+            <button
+              id="btn-module-create-task"
+              type="button"
+              onClick={onOpenCreateTask}
+              className="px-3.5 py-2 sm:py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold text-xs shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Task</span>
+            </button>
           )}
         </div>
       </div>

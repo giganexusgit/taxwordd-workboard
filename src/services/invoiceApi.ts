@@ -20,6 +20,8 @@ export interface InvoiceApiResponse<T = any> {
   payments?: any[] | null;
   followUps?: any[] | null;
   settings?: any | null;
+  services?: any[] | null;
+  customFieldConfigs?: any[] | null;
   data?: T;
 }
 

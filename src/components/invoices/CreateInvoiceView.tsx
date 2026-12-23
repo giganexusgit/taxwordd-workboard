@@ -4,6 +4,8 @@ import { useApp } from '../../context/AppContext';
 import { invoiceService, calculateLineItemTotals, calculateInvoiceSummary } from '../../services/invoiceService';
 import { PAYMENT_TERMS_OPTIONS, UNIT_OPTIONS, TAX_RATE_OPTIONS, INDIAN_STATES } from '../../data/seedInvoices';
 import { formatINR } from './invoiceUtils';
+import { DynamicCustomFields } from './DynamicCustomFields';
+import { validateCustomFieldValues } from '../../services/customFieldService';
 import { generateId } from '../../utils/idUtils';
 import { getLocalDateString } from '../../utils/dateUtils';
 import {
@@ -48,7 +50,17 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
   onCancel,
   onSaved,
 }) => {
-  const { projects, services, invoiceSettings, createInvoice, updateInvoice, recordInvoicePayment, createInvoiceFollowUp, showToast } = useApp();
+  const {
+    projects,
+    services,
+    customFieldConfigs,
+    invoiceSettings,
+    createInvoice,
+    updateInvoice,
+    recordInvoicePayment,
+    createInvoiceFollowUp,
+    showToast,
+  } = useApp();
 
   const isEditing = !!editingInvoice;
   const activeServices = services.filter((s) => s.status === 'ACTIVE');
@@ -84,6 +96,8 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
     serviceName: '',
     subServiceId: '',
     subServiceName: '',
+    sku: '',
+    hsnSac: '',
     description: '',
     quantity: 1,
     unit: 'Service',
@@ -101,6 +115,8 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
   const [initialPaymentDate, setInitialPaymentDate] = useState(getLocalDateString());
   const [initialPaymentMethod, setInitialPaymentMethod] = useState<PaymentMethod>('UPI');
   const [scheduleBalanceFollowUp, setScheduleBalanceFollowUp] = useState(false);
+  const [customFields, setCustomFields] = useState<Record<string, string | number | boolean>>({});
+  const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -135,6 +151,8 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
       setItems(editingInvoice.items.length > 0 ? editingInvoice.items : [createEmptyItem()]);
       setNotes(editingInvoice.notes || '');
       setTermsAndConditions(editingInvoice.termsAndConditions || '');
+      setCustomFields(editingInvoice.customFields ? { ...editingInvoice.customFields } : {});
+      setCustomFieldErrors({});
     } else {
       const today = getLocalDateString();
       const defTerms = invoiceSettings.defaultPaymentTerms || 'Net 15';
@@ -159,9 +177,63 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
       setInitialPaymentDate(today);
       setInitialPaymentMethod('UPI');
       setScheduleBalanceFollowUp(false);
+      setCustomFields({});
+      setCustomFieldErrors({});
     }
     setError('');
   }, [editingInvoice]);
+
+  // Listen for Quick Actions events from FAB (Add Another Item, Newly Created Customer/Service)
+  useEffect(() => {
+    const onAddItemEvent = () => {
+      setItems((prev) => [...prev, createEmptyItem()]);
+    };
+    const onSelectCustomerEvent = (e: Event) => {
+      const proj = (e as CustomEvent<Project>).detail;
+      if (proj) {
+        handleSelectProject(proj);
+      }
+    };
+    const onSelectServiceEvent = (e: Event) => {
+      const srv = (e as CustomEvent<any>).detail;
+      if (!srv) return;
+      setItems((prev) => {
+        const emptyIdx = prev.findIndex((it) => !it.serviceId && !it.serviceName);
+        const patch: Partial<InvoiceLineItem> = {
+          serviceId: srv.id,
+          serviceName: srv.name,
+          subServiceId: '',
+          subServiceName: '',
+          sku: srv.sku || '',
+          hsnSac: srv.hsnSac || '',
+          unit: srv.unit || 'Service',
+          rate: srv.rate !== undefined && srv.rate > 0 ? Number(srv.rate) : 0,
+          taxRate: srv.gstRate !== undefined ? Number(srv.gstRate) : (invoiceSettings.defaultTaxRate ?? 18),
+          description: srv.description || '',
+        };
+        if (emptyIdx >= 0) {
+          return prev.map((it, i) => {
+            if (i !== emptyIdx) return it;
+            const merged = { ...it, ...patch };
+            const { taxAmount, total } = calculateLineItemTotals(merged);
+            return { ...merged, taxAmount, total };
+          });
+        }
+        const newItem = { ...createEmptyItem(), ...patch };
+        const { taxAmount, total } = calculateLineItemTotals(newItem);
+        return [...prev, { ...newItem, taxAmount, total }];
+      });
+    };
+
+    window.addEventListener('taxworldd:add-invoice-item', onAddItemEvent);
+    window.addEventListener('taxworldd:select-invoice-customer', onSelectCustomerEvent);
+    window.addEventListener('taxworldd:select-invoice-service', onSelectServiceEvent);
+    return () => {
+      window.removeEventListener('taxworldd:add-invoice-item', onAddItemEvent);
+      window.removeEventListener('taxworldd:select-invoice-customer', onSelectCustomerEvent);
+      window.removeEventListener('taxworldd:select-invoice-service', onSelectServiceEvent);
+    };
+  }, [invoiceSettings.defaultTaxRate]);
 
   const filteredProjects = projects.filter((p) => {
     if (!clientSearch.trim()) return true;
@@ -210,12 +282,18 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
 
   const handleSelectMainService = (index: number, serviceId: string) => {
     const srv = services.find((s) => s.id === serviceId);
+    const current = items[index];
     updateItemField(index, {
       serviceId,
       serviceName: srv ? srv.name : '',
       subServiceId: '',
       subServiceName: '',
-      description: srv && !items[index].description ? srv.description : items[index].description,
+      sku: srv?.sku || '',
+      hsnSac: srv?.hsnSac || current.hsnSac || '',
+      unit: srv?.unit || current.unit || 'Service',
+      rate: srv?.rate !== undefined && srv.rate > 0 ? Number(srv.rate) : current.rate,
+      taxRate: srv?.gstRate !== undefined ? Number(srv.gstRate) : current.taxRate,
+      description: srv && !current.description ? srv.description : current.description,
     });
   };
 
@@ -277,6 +355,13 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
       return;
     }
 
+    const cfValidation = validateCustomFieldValues(customFieldConfigs, customFields);
+    setCustomFieldErrors(cfValidation.errors);
+    if (!cfValidation.valid && cfValidation.firstError) {
+      reportValidationError(cfValidation.firstError);
+      return;
+    }
+
     setSaving(true);
     const payload = {
       invoiceNumber: invoiceNumber.trim(),
@@ -297,6 +382,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
       status: targetStatus,
       notes,
       termsAndConditions,
+      customFields,
     };
 
     const res =
@@ -717,7 +803,17 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 items-end">
+                <div className="grid grid-cols-2 sm:grid-cols-7 gap-2.5 items-end">
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-1">HSN / SAC</label>
+                    <input
+                      type="text"
+                      value={item.hsnSac || ''}
+                      onChange={(e) => updateItemField(idx, { hsnSac: e.target.value })}
+                      placeholder="e.g. 998231"
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">Qty</label>
                     <input
@@ -796,6 +892,23 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
             );
           })}
         </div>
+
+        {/* Dynamic Custom Fields */}
+        <DynamicCustomFields
+          configs={customFieldConfigs}
+          values={customFields}
+          errors={customFieldErrors}
+          onChange={(key, val) => {
+            setCustomFields((prev) => ({ ...prev, [key]: val }));
+            setCustomFieldErrors((prev) => {
+              if (!prev[key]) return prev;
+              const copy = { ...prev };
+              delete copy[key];
+              return copy;
+            });
+          }}
+          onOpenCustomize={() => window.dispatchEvent(new CustomEvent('taxworldd:open-customize-fields'))}
+        />
 
         {/* Summary & Notes */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t border-slate-100">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Service, ServiceStatus, SubService } from '../../types';
 import { SERVICE_CATEGORIES } from '../../data/seedServices';
+import { UNIT_OPTIONS, TAX_RATE_OPTIONS } from '../../data/seedInvoices';
 import { SERVICE_ICON_OPTIONS, ServiceIcon } from './ServiceIcon';
 import { generateId } from '../../utils/idUtils';
 import { X, AlertCircle, Plus, Trash2, Upload } from 'lucide-react';
@@ -10,9 +11,10 @@ interface ServiceModalProps {
   service: Service | null;
   isOpen: boolean;
   onClose: () => void;
+  onCreated?: (service: Service) => void;
 }
 
-export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onClose }) => {
+export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onClose, onCreated }) => {
   const { createService, updateService, services } = useApp();
 
   const [name, setName] = useState('');
@@ -22,6 +24,11 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onC
   const [status, setStatus] = useState<ServiceStatus>('ACTIVE');
   const [subServices, setSubServices] = useState<SubService[]>([]);
   const [subServiceInput, setSubServiceInput] = useState('');
+  const [sku, setSku] = useState('');
+  const [hsnSac, setHsnSac] = useState('');
+  const [gstRate, setGstRate] = useState<number>(18);
+  const [unit, setUnit] = useState<string>('Service');
+  const [rate, setRate] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +51,11 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onC
       setStatus(service.status);
       setSubServices(service.subServices ? [...service.subServices] : []);
       setSubServiceInput('');
+      setSku(service.sku || '');
+      setHsnSac(service.hsnSac || '');
+      setGstRate(service.gstRate ?? 18);
+      setUnit(service.unit || 'Service');
+      setRate(service.rate !== undefined && service.rate > 0 ? String(service.rate) : '');
       setError('');
     } else {
       setName('');
@@ -53,6 +65,11 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onC
       setStatus('ACTIVE');
       setSubServices([]);
       setSubServiceInput('');
+      setSku('');
+      setHsnSac('');
+      setGstRate(18);
+      setUnit('Service');
+      setRate('');
       setError('');
     }
   }, [service, isOpen]);
@@ -117,6 +134,11 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onC
         category,
         icon,
         subServices: finalSubServices,
+        sku: sku.trim(),
+        hsnSac: hsnSac.trim(),
+        gstRate: Number(gstRate),
+        unit: unit.trim() || 'Service',
+        rate: Math.max(0, Number(rate) || 0),
         status,
       });
     } else {
@@ -126,12 +148,20 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onC
         category,
         icon,
         subServices: finalSubServices,
+        sku: sku.trim(),
+        hsnSac: hsnSac.trim(),
+        gstRate: Number(gstRate),
+        unit: unit.trim() || 'Service',
+        rate: Math.max(0, Number(rate) || 0),
         status,
       });
     }
     setLoading(false);
 
     if (res.success) {
+      if (!isEditing && res.service && onCreated) {
+        onCreated(res.service);
+      }
       onClose();
     } else {
       setError(res.message);
@@ -231,6 +261,75 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({ service, isOpen, onC
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
               </select>
+            </div>
+          </div>
+
+          {/* Product & Billing Defaults */}
+          <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
+            <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+              Product &amp; Billing Defaults (Optional)
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">SKU / Code</label>
+                <input
+                  type="text"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  placeholder="e.g. GST-MTH"
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">HSN / SAC</label>
+                <input
+                  type="text"
+                  value={hsnSac}
+                  onChange={(e) => setHsnSac(e.target.value)}
+                  placeholder="e.g. 998231"
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">GST Rate</label>
+                <select
+                  value={gstRate}
+                  onChange={(e) => setGstRate(Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs cursor-pointer"
+                >
+                  {TAX_RATE_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}%
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Unit</label>
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs cursor-pointer"
+                >
+                  {UNIT_OPTIONS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-2 sm:col-span-2">
+                <label className="block font-semibold text-slate-600 mb-1">Default Rate (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
             </div>
           </div>
 

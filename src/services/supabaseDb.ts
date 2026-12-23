@@ -11,6 +11,8 @@ import {
   InvoicePayment,
   InvoiceFollowUp,
   InvoiceSettings,
+  Service,
+  CustomFieldConfig,
 } from '../types';
 import { DEFAULT_INVOICE_SETTINGS } from '../data/seedInvoices';
 
@@ -151,6 +153,7 @@ export function mapInvoiceRowToInvoice(row: any): Invoice {
     paymentStatus: row.payment_status,
     notes: row.notes || '',
     termsAndConditions: row.terms_and_conditions || '',
+    customFields: row.custom_fields && typeof row.custom_fields === 'object' ? row.custom_fields : {},
     createdById: row.created_by_id || undefined,
     createdByName: row.created_by_name || undefined,
     createdAt: row.created_at,
@@ -893,6 +896,7 @@ export class SupabaseDbService {
       payment_status: inv.paymentStatus,
       notes: inv.notes || '',
       terms_and_conditions: inv.termsAndConditions || '',
+      custom_fields: inv.customFields || {},
       created_by_id: inv.createdById || null,
       created_by_name: inv.createdByName || null,
       created_at: inv.createdAt,
@@ -1082,6 +1086,95 @@ export class SupabaseDbService {
     return { ok: Boolean(res.ok), error: res.error };
   }
 
+  // ==================== SERVICES / PRODUCTS ====================
+  public mapServiceRowToService(row: any): Service {
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description || '',
+      category: row.category || 'Other',
+      icon: row.icon || 'layers',
+      subServices: Array.isArray(row.sub_services) ? row.sub_services : [],
+      sku: row.sku || '',
+      hsnSac: row.hsn_sac || '',
+      gstRate: row.gst_rate !== undefined && row.gst_rate !== null ? Number(row.gst_rate) : 18,
+      unit: row.unit || 'Service',
+      rate: row.rate !== undefined && row.rate !== null ? Number(row.rate) : 0,
+      status: row.status || 'ACTIVE',
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  public async upsertService(service: Service): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return { ok: true };
+    const payload = {
+      id: service.id,
+      name: service.name,
+      description: service.description || '',
+      category: service.category || 'Other',
+      icon: service.icon || 'layers',
+      sub_services: service.subServices || [],
+      sku: service.sku || '',
+      hsn_sac: service.hsnSac || '',
+      gst_rate: service.gstRate ?? 18,
+      unit: service.unit || 'Service',
+      rate: service.rate ?? 0,
+      status: service.status || 'ACTIVE',
+      created_at: service.createdAt,
+      updated_at: service.updatedAt,
+    };
+    const res = await invoiceApi.invoke('upsert_service', { row: payload });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  public async deleteService(serviceId: string): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return { ok: true };
+    const res = await invoiceApi.invoke('delete_service', { id: serviceId });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
+  // ==================== CUSTOM FIELD CONFIGS ====================
+  public mapCustomFieldRowToConfig(row: any): CustomFieldConfig {
+    return {
+      id: row.id,
+      entityType: row.entity_type || 'INVOICE',
+      fieldKey: row.field_key,
+      label: row.label,
+      fieldType: row.field_type,
+      required: Boolean(row.required),
+      enabled: row.enabled !== false,
+      options: Array.isArray(row.options) ? row.options : [],
+      placeholder: row.placeholder || '',
+      sortOrder: Number(row.sort_order ?? 0),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  public async saveCustomFieldConfigs(
+    configs: CustomFieldConfig[],
+    entityType: 'INVOICE' = 'INVOICE'
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!isSupabaseConfigured || !invoiceApi.hasValidToken()) return { ok: true };
+    const rows = configs.map((c, idx) => ({
+      id: c.id,
+      entity_type: entityType,
+      field_key: c.fieldKey,
+      label: c.label,
+      field_type: c.fieldType,
+      required: Boolean(c.required),
+      enabled: Boolean(c.enabled),
+      options: c.options || [],
+      placeholder: c.placeholder || '',
+      sort_order: c.sortOrder ?? idx,
+      created_at: c.createdAt,
+      updated_at: c.updatedAt,
+    }));
+    const res = await invoiceApi.invoke('save_custom_fields', { entityType, rows });
+    return { ok: Boolean(res.ok), error: res.error };
+  }
+
   // ==================== FULL INITIAL SYNC ====================
   public async performFullSync(
     localData: {
@@ -1095,6 +1188,8 @@ export class SupabaseDbService {
       invoicePayments?: InvoicePayment[];
       invoiceFollowUps?: InvoiceFollowUp[];
       invoiceSettings?: InvoiceSettings;
+      services?: Service[];
+      customFieldConfigs?: CustomFieldConfig[];
     },
     onSynced: (cloudData: {
       users: User[];
@@ -1107,6 +1202,8 @@ export class SupabaseDbService {
       invoicePayments: InvoicePayment[];
       invoiceFollowUps: InvoiceFollowUp[];
       invoiceSettings?: InvoiceSettings;
+      services: Service[] | null;
+      customFieldConfigs: CustomFieldConfig[] | null;
     }) => void
   ): Promise<void> {
     if (!isSupabaseConfigured) return;
@@ -1147,6 +1244,14 @@ export class SupabaseDbService {
       const remoteInvSettings =
         invoiceBundle && invoiceBundle.ok && invoiceBundle.settings
           ? mapInvoiceSettingsRowToSettings(invoiceBundle.settings)
+          : null;
+      const remoteServices =
+        invoiceBundle && invoiceBundle.ok && Array.isArray(invoiceBundle.services)
+          ? invoiceBundle.services.map((r: any) => this.mapServiceRowToService(r))
+          : null;
+      const remoteCustomFieldConfigs =
+        invoiceBundle && invoiceBundle.ok && Array.isArray(invoiceBundle.customFieldConfigs)
+          ? invoiceBundle.customFieldConfigs.map((r: any) => this.mapCustomFieldRowToConfig(r))
           : null;
 
       // STRICT DATABASE-FIRST DATA:
@@ -1198,6 +1303,8 @@ export class SupabaseDbService {
         invoicePayments: finalPayments,
         invoiceFollowUps: finalFollowUps,
         invoiceSettings: remoteInvSettings || localData.invoiceSettings,
+        services: remoteServices,
+        customFieldConfigs: remoteCustomFieldConfigs,
       });
     } catch (e) {
       console.warn('Full Supabase sync exception:', e);

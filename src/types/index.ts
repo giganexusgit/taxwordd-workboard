@@ -223,7 +223,29 @@ export interface Service {
   category: string;
   icon?: string;
   subServices: SubService[];
+  sku?: string;
+  hsnSac?: string;
+  gstRate?: number;
+  unit?: string;
+  rate?: number;
   status: ServiceStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CustomFieldType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'textarea';
+
+export interface CustomFieldConfig {
+  id: string;
+  entityType: 'INVOICE';
+  fieldKey: string;
+  label: string;
+  fieldType: CustomFieldType;
+  required: boolean;
+  enabled: boolean;
+  options?: string[];
+  placeholder?: string;
+  sortOrder: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -242,6 +264,8 @@ export interface InvoiceLineItem {
   serviceName: string;
   subServiceId?: string;
   subServiceName?: string;
+  sku?: string;
+  hsnSac?: string;
   description: string;
   quantity: number;
   unit: string;
@@ -280,6 +304,7 @@ export interface Invoice {
   paymentStatus: PaymentStatus;
   notes?: string;
   termsAndConditions?: string;
+  customFields?: Record<string, string | number | boolean>;
   createdById?: string;
   createdByName?: string;
   createdAt: string;

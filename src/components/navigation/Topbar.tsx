@@ -386,18 +386,6 @@ export const Topbar: React.FC<TopbarProps> = ({
             </div>
           )}
         </div>
-
-        {/* Primary "+ Create Task" Action (Admin/Manager Desktop) */}
-        {canCreateTask && (
-          <button
-            id="btn-topbar-create-task"
-            onClick={onOpenCreateTask}
-            className="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Create Task</span>
-          </button>
-        )}
       </div>
     </header>
   );

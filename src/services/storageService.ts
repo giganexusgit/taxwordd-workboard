@@ -1,4 +1,4 @@
-import { User, Project, Team, Service, Invoice, InvoicePayment, InvoiceFollowUp, InvoiceSettings, Task, TaskActivity, Notification, SystemStats } from '../types';
+import { User, Project, Team, Service, CustomFieldConfig, Invoice, InvoicePayment, InvoiceFollowUp, InvoiceSettings, Task, TaskActivity, Notification, SystemStats } from '../types';
 import { SEED_USERS, SEED_PROJECTS, SEED_TEAMS, SEED_TASKS, SEED_ACTIVITIES, SEED_NOTIFICATIONS } from '../data/seedData';
 import { SEED_SERVICES } from '../data/seedServices';
 import { DEFAULT_INVOICE_SETTINGS } from '../data/seedInvoices';
@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
   SETTINGS: 'taxworldd_settings',
   TEAMS: 'taxworldd_teams',
   SERVICES: 'taxworldd_services',
+  CUSTOM_FIELD_CONFIGS: 'taxworldd_custom_field_configs',
   INVOICES: 'taxworldd_invoices',
   INVOICE_PAYMENTS: 'taxworldd_invoice_payments',
   INVOICE_FOLLOWUPS: 'taxworldd_invoice_followups',
@@ -321,6 +322,10 @@ class StorageService {
   }
 
   public async saveService(service: Service): Promise<boolean> {
+    const cloudRes = await supabaseDb.upsertService(service);
+    if (!cloudRes.ok) {
+      console.warn('Supabase saveService warning:', cloudRes.error);
+    }
     const services = this.getServices();
     const idx = services.findIndex((s) => s.id === service.id);
     if (idx >= 0) {
@@ -329,13 +334,39 @@ class StorageService {
       services.unshift(service);
     }
     this.setItem(STORAGE_KEYS.SERVICES, services);
-    return true;
+    return cloudRes.ok;
   }
 
   public async deleteService(serviceId: string): Promise<boolean> {
+    const cloudRes = await supabaseDb.deleteService(serviceId);
+    if (!cloudRes.ok) {
+      console.warn('Supabase deleteService warning:', cloudRes.error);
+    }
     const services = this.getServices().filter((s) => s.id !== serviceId);
     this.setItem(STORAGE_KEYS.SERVICES, services);
-    return true;
+    return cloudRes.ok;
+  }
+
+  // ==================== CUSTOM FIELD CONFIGS ====================
+  public getCustomFieldConfigs(): CustomFieldConfig[] {
+    return this.getItem<CustomFieldConfig[]>(STORAGE_KEYS.CUSTOM_FIELD_CONFIGS, []);
+  }
+
+  public setCustomFieldConfigs(configs: CustomFieldConfig[]): void {
+    this.setItem(STORAGE_KEYS.CUSTOM_FIELD_CONFIGS, configs);
+  }
+
+  public async saveCustomFieldConfigs(
+    configs: CustomFieldConfig[]
+  ): Promise<{ ok: boolean; error?: string }> {
+    const sorted = [...configs]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((c, idx) => ({ ...c, sortOrder: idx }));
+    const cloudRes = await supabaseDb.saveCustomFieldConfigs(sorted, 'INVOICE');
+    if (cloudRes.ok) {
+      this.setItem(STORAGE_KEYS.CUSTOM_FIELD_CONFIGS, sorted);
+    }
+    return cloudRes;
   }
 
   // ==================== INVOICES ====================
@@ -629,6 +660,8 @@ class StorageService {
       invoicePayments: this.getInvoicePayments(),
       invoiceFollowUps: this.getInvoiceFollowUps(),
       invoiceSettings: this.getInvoiceSettings(),
+      services: this.getServices(),
+      customFieldConfigs: this.getCustomFieldConfigs(),
     };
 
     await supabaseDb.performFullSync(localData, (cloudData) => {
@@ -643,6 +676,12 @@ class StorageService {
       this.setItem(STORAGE_KEYS.INVOICE_FOLLOWUPS, cloudData.invoiceFollowUps);
       if (cloudData.invoiceSettings) {
         this.setItem(STORAGE_KEYS.INVOICE_SETTINGS, cloudData.invoiceSettings);
+      }
+      if (cloudData.services && cloudData.services.length > 0) {
+        this.setItem(STORAGE_KEYS.SERVICES, cloudData.services);
+      }
+      if (cloudData.customFieldConfigs !== null) {
+        this.setItem(STORAGE_KEYS.CUSTOM_FIELD_CONFIGS, cloudData.customFieldConfigs);
       }
       this.notify();
     });

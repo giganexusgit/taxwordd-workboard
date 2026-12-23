@@ -26,6 +26,8 @@ import { EmployeeUpdateModal } from './components/tasks/EmployeeUpdateModal';
 import { TaskEditModal } from './components/tasks/TaskEditModal';
 import { TaskDetailDrawer } from './components/tasks/TaskDetailDrawer';
 import { ProjectModal } from './components/projects/ProjectModal';
+import { ServiceModal } from './components/services/ServiceModal';
+import { CustomizeFieldsModal } from './components/invoices/CustomizeFieldsModal';
 import { AddUserModal } from './components/team/AddUserModal';
 import { EditUserModal } from './components/team/EditUserModal';
 import { ResetPinModal } from './components/team/ResetPinModal';
@@ -34,6 +36,7 @@ import { ToastContainer } from './components/ui/ToastContainer';
 import { Task, Project, User } from './types';
 
 import { DraggableCreateTaskFAB } from './components/navigation/DraggableCreateTaskFAB';
+import { QuickActionsFAB } from './components/navigation/QuickActionsFAB';
 import { authService } from './services/authService';
 
 const MainAppLayout: React.FC = () => {
@@ -69,6 +72,16 @@ const MainAppLayout: React.FC = () => {
   // Project modal
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [selectedProjectForEdit, setSelectedProjectForEdit] = useState<Project | null>(null);
+
+  // Quick Actions modals (Product/Service & Customize Fields)
+  const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
+  const [isCustomizeFieldsOpen, setIsCustomizeFieldsOpen] = useState(false);
+
+  React.useEffect(() => {
+    const onOpenCustomize = () => setIsCustomizeFieldsOpen(true);
+    window.addEventListener('taxworldd:open-customize-fields', onOpenCustomize);
+    return () => window.removeEventListener('taxworldd:open-customize-fields', onOpenCustomize);
+  }, []);
 
   // User modals
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
@@ -199,6 +212,7 @@ const MainAppLayout: React.FC = () => {
           {activeRoute === '/admin/tasks' && (
             <TaskTable
               tasks={tasks}
+              onOpenCreateTask={() => setIsCreateTaskOpen(true)}
               onOpenEmployeeUpdate={(t) => setSelectedTaskForUpdate(t)}
               onOpenEditTask={(t) => setSelectedTaskForEdit(t)}
               isEmployeeView={false}
@@ -239,6 +253,7 @@ const MainAppLayout: React.FC = () => {
           {activeRoute === '/manager/tasks' && (
             <TaskTable
               tasks={tasks}
+              onOpenCreateTask={() => setIsCreateTaskOpen(true)}
               onOpenEmployeeUpdate={(t) => setSelectedTaskForUpdate(t)}
               onOpenEditTask={(t) => setSelectedTaskForEdit(t)}
               isEmployeeView={false}
@@ -316,6 +331,23 @@ const MainAppLayout: React.FC = () => {
           setIsProjectModalOpen(false);
           setSelectedProjectForEdit(null);
         }}
+        onCreated={(proj) => {
+          window.dispatchEvent(new CustomEvent('taxworldd:select-invoice-customer', { detail: proj }));
+        }}
+      />
+
+      <ServiceModal
+        service={null}
+        isOpen={isServiceModalOpen}
+        onClose={() => setIsServiceModalOpen(false)}
+        onCreated={(srv) => {
+          window.dispatchEvent(new CustomEvent('taxworldd:select-invoice-service', { detail: srv }));
+        }}
+      />
+
+      <CustomizeFieldsModal
+        isOpen={isCustomizeFieldsOpen}
+        onClose={() => setIsCustomizeFieldsOpen(false)}
       />
 
       <AddUserModal
@@ -341,9 +373,41 @@ const MainAppLayout: React.FC = () => {
         onClose={() => setSelectedUserForChangeRole(null)}
       />
 
-      {/* Mobile Draggable Floating Action Button */}
-      {authService.canCreateTask(currentUser) && (
-        <DraggableCreateTaskFAB onClick={() => setIsCreateTaskOpen(true)} />
+      {/* Quick Actions FAB for Admins; Draggable Create Task FAB for non-Admin task creators */}
+      {currentUser.role === 'ADMIN' ? (
+        <QuickActionsFAB
+          onCreateTask={() => setIsCreateTaskOpen(true)}
+          onAddCustomer={() => {
+            setSelectedProjectForEdit(null);
+            setIsProjectModalOpen(true);
+          }}
+          onAddProduct={() => setIsServiceModalOpen(true)}
+          onCreateInvoice={() => {
+            if (activeRoute !== '/admin/invoices') {
+              navigateTo('/admin/invoices');
+              setTimeout(() => {
+                window.dispatchEvent(new CustomEvent('taxworldd:open-create-invoice'));
+              }, 50);
+            } else {
+              window.dispatchEvent(new CustomEvent('taxworldd:open-create-invoice'));
+            }
+          }}
+          onAddAnotherItem={() => {
+            if (activeRoute !== '/admin/invoices') {
+              navigateTo('/admin/invoices');
+              setTimeout(() => {
+                window.dispatchEvent(new CustomEvent('taxworldd:add-invoice-item-or-open'));
+              }, 50);
+            } else {
+              window.dispatchEvent(new CustomEvent('taxworldd:add-invoice-item-or-open'));
+            }
+          }}
+          onCustomizeFields={() => setIsCustomizeFieldsOpen(true)}
+        />
+      ) : (
+        authService.canCreateTask(currentUser) && (
+          <DraggableCreateTaskFAB onClick={() => setIsCreateTaskOpen(true)} />
+        )
       )}
 
       {/* Toast notifications container */}

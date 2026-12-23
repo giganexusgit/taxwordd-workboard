@@ -9,6 +9,11 @@ export interface CreateServicePayload {
   category?: string;
   icon?: string;
   subServices?: SubService[];
+  sku?: string;
+  hsnSac?: string;
+  gstRate?: number;
+  unit?: string;
+  rate?: number;
   status?: ServiceStatus;
 }
 
@@ -47,6 +52,11 @@ class ServiceManagementService {
       subServices: Array.isArray(payload.subServices)
         ? payload.subServices.filter((sub) => sub.name.trim().length > 0)
         : [],
+      sku: payload.sku?.trim() || '',
+      hsnSac: payload.hsnSac?.trim() || '',
+      gstRate: payload.gstRate !== undefined ? Number(payload.gstRate) : 18,
+      unit: payload.unit?.trim() || 'Service',
+      rate: payload.rate !== undefined ? Math.max(0, Number(payload.rate) || 0) : 0,
       status: payload.status || 'ACTIVE',
       createdAt: now,
       updatedAt: now,
@@ -116,6 +126,21 @@ class ServiceManagementService {
     }
     if (updates.status !== undefined) {
       updated.status = updates.status;
+    }
+    if (updates.sku !== undefined) {
+      updated.sku = updates.sku.trim();
+    }
+    if (updates.hsnSac !== undefined) {
+      updated.hsnSac = updates.hsnSac.trim();
+    }
+    if (updates.gstRate !== undefined) {
+      updated.gstRate = Number(updates.gstRate);
+    }
+    if (updates.unit !== undefined) {
+      updated.unit = updates.unit.trim() || 'Service';
+    }
+    if (updates.rate !== undefined) {
+      updated.rate = Math.max(0, Number(updates.rate) || 0);
     }
 
     updated.updatedAt = new Date().toISOString();

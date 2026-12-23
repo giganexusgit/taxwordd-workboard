@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { User, Task, Project, Team, Service, Invoice, InvoicePayment, InvoiceFollowUp, InvoiceSettings, TaskActivity, Notification, TaskStatus, TaskPriority, ProjectStatus, UserRole, QuickFilterType } from '../types';
+import { User, Task, Project, Team, Service, CustomFieldConfig, Invoice, InvoicePayment, InvoiceFollowUp, InvoiceSettings, TaskActivity, Notification, TaskStatus, TaskPriority, ProjectStatus, UserRole, QuickFilterType } from '../types';
 import { formatLocalDateDisplay, getLocalDateString } from '../utils/dateUtils';
 import { storageService } from '../services/storageService';
 import { authService, LoginResult } from '../services/authService';
@@ -9,6 +9,7 @@ import { userService } from '../services/userService';
 import { projectService } from '../services/projectService';
 import { teamService, CreateTeamPayload } from '../services/teamService';
 import { serviceService, CreateServicePayload } from '../services/serviceService';
+import { customFieldService } from '../services/customFieldService';
 import {
   invoiceService,
   CreateInvoicePayload,
@@ -48,6 +49,7 @@ interface AppContextType {
   projects: Project[];
   teams: Team[];
   services: Service[];
+  customFieldConfigs: CustomFieldConfig[];
   invoices: Invoice[];
   invoicePayments: InvoicePayment[];
   invoiceFollowUps: InvoiceFollowUp[];
@@ -193,6 +195,10 @@ interface AppContextType {
   deleteInvoiceFollowUp: (id: string) => Promise<{ success: boolean; message: string }>;
   saveInvoiceSettings: (settings: InvoiceSettings) => Promise<{ success: boolean; message: string }>;
 
+  saveCustomFieldConfigs: (
+    configs: CustomFieldConfig[]
+  ) => Promise<{ success: boolean; message: string; configs?: CustomFieldConfig[] }>;
+
   // Notification Actions
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
@@ -263,6 +269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [projects, setProjects] = useState<Project[]>(() => storageService.getProjects());
   const [teams, setTeams] = useState<Team[]>(() => storageService.getTeams());
   const [services, setServices] = useState<Service[]>(() => storageService.getServices());
+  const [customFieldConfigs, setCustomFieldConfigs] = useState<CustomFieldConfig[]>(() => storageService.getCustomFieldConfigs());
   const [invoices, setInvoices] = useState<Invoice[]>(() => storageService.getInvoices());
   const [invoicePayments, setInvoicePayments] = useState<InvoicePayment[]>(() => storageService.getInvoicePayments());
   const [invoiceFollowUps, setInvoiceFollowUps] = useState<InvoiceFollowUp[]>(() => storageService.getInvoiceFollowUps());
@@ -344,6 +351,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const allProjects = storageService.getProjects();
     const allTeams = storageService.getTeams();
     const allServices = storageService.getServices();
+    const allCustomFieldConfigs = storageService.getCustomFieldConfigs();
     const allInvoices = storageService.getInvoices();
     const allInvoicePayments = storageService.getInvoicePayments();
     const allInvoiceFollowUps = storageService.getInvoiceFollowUps();
@@ -357,6 +365,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setProjects(allProjects);
     setTeams(allTeams);
     setServices(allServices);
+    setCustomFieldConfigs(allCustomFieldConfigs);
     setInvoices(allInvoices);
     setInvoicePayments(allInvoicePayments);
     setInvoiceFollowUps(allInvoiceFollowUps);
@@ -1211,6 +1220,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setInvoicePayments(storageService.getInvoicePayments());
     setInvoiceFollowUps(storageService.getInvoiceFollowUps());
     setInvoiceSettings(storageService.getInvoiceSettings());
+    setServices(storageService.getServices());
+    setCustomFieldConfigs(storageService.getCustomFieldConfigs());
+  };
+
+  const saveCustomFieldConfigs = async (configs: CustomFieldConfig[]) => {
+    if (!currentUser) return { success: false, message: 'User not authenticated' };
+    const res = await customFieldService.saveConfigs(configs, currentUser);
+    if (res.success && res.configs) {
+      setCustomFieldConfigs(res.configs);
+      showToast('Fields Updated', res.message, 'success');
+    } else {
+      showToast('Save Failed', res.message, 'error');
+    }
+    return res;
   };
 
   const createInvoice = async (data: CreateInvoicePayload) => {
@@ -1363,6 +1386,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         projects,
         teams,
         services,
+        customFieldConfigs,
         invoices,
         invoicePayments,
         invoiceFollowUps,
@@ -1413,6 +1437,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateInvoiceFollowUp,
         deleteInvoiceFollowUp,
         saveInvoiceSettings,
+        saveCustomFieldConfigs,
         markNotificationRead,
         markAllNotificationsRead,
         deleteNotification,
