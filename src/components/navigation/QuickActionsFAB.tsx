@@ -107,53 +107,54 @@ export const QuickActionsFAB: React.FC<QuickActionsFABProps> = ({
   ];
 
   return (
-    <div ref={containerRef} className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div
+      ref={containerRef}
+      className="fixed bottom-5 right-5 z-50 flex flex-col items-end pointer-events-none"
+    >
       {/* Quick Actions Menu */}
-      <div
-        role="menu"
-        aria-label="Quick Actions"
-        className={`mb-3 w-[calc(100vw-2.5rem)] max-w-xs sm:w-80 rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden transition-all duration-200 origin-bottom-right ${
-          isOpen
-            ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-            : 'opacity-0 scale-95 translate-y-2 pointer-events-none'
-        }`}
-      >
-        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-            Quick Actions
-          </p>
-        </div>
-        <div className="p-1.5 divide-y divide-slate-100/70">
-          {actions.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                id={item.id}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsOpen(false);
-                  item.onClick();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-slate-50 active:bg-slate-100 transition-colors cursor-pointer group"
-              >
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}
+      {isOpen && (
+        <div
+          role="menu"
+          aria-label="Quick Actions"
+          className="mb-3 w-[calc(100vw-2.5rem)] max-w-xs sm:w-80 rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden transition-all duration-200 origin-bottom-right pointer-events-auto animate-in fade-in zoom-in-95"
+        >
+          <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              Quick Actions
+            </p>
+          </div>
+          <div className="p-1.5 divide-y divide-slate-100/70">
+            {actions.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  id={item.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsOpen(false);
+                    item.onClick();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-slate-50 active:bg-slate-100 transition-colors cursor-pointer group"
                 >
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
-                    {item.title}
-                  </p>
-                  <p className="text-[11px] text-slate-500 truncate">{item.subtitle}</p>
-                </div>
-              </button>
-            );
-          })}
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                      {item.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">{item.subtitle}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Floating Blue + Action Button */}
       <button
@@ -163,7 +164,7 @@ export const QuickActionsFAB: React.FC<QuickActionsFABProps> = ({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-xl shadow-blue-600/30 flex items-center justify-center transition-all duration-200 cursor-pointer focus:outline-hidden focus:ring-4 focus:ring-blue-500/30"
+        className="pointer-events-auto w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-xl shadow-blue-600/30 flex items-center justify-center transition-all duration-200 cursor-pointer focus:outline-hidden focus:ring-4 focus:ring-blue-500/30"
       >
         <Plus
           className={`w-6 h-6 transition-transform duration-200 ${

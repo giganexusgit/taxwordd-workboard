@@ -253,6 +253,154 @@ function validateFollowUpRow(row: Record<string, unknown>): string | null {
   return null;
 }
 
+const LLP_REQUIRED_SUBSERVICES = [
+  { id: 'sub-llp-1', name: 'Form 11 (Annual Return of LLP)' },
+  { id: 'sub-llp-2', name: 'Form 8 (Statement of Account & Solvency)' },
+  { id: 'sub-llp-3', name: 'Director / Designated Partner KYC (DIR-3 KYC)' },
+];
+
+async function enforceLlpBundleOnInvoiceRow(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  row: Record<string, unknown>
+): Promise<void> {
+  const rawItems = Array.isArray(row.items) ? (row.items as Record<string, unknown>[]) : [];
+  const hasLlp = rawItems.some(
+    (it) =>
+      it.serviceId === 'srv-llp-compliance' ||
+      String(it.serviceName || '').trim().toLowerCase() === 'llp compliance'
+  );
+  if (!hasLlp) return;
+
+  let catalogServices: Record<string, unknown>[] = [];
+  try {
+    const { data, error } = await supabaseAdmin.from('services').select('*');
+    if (!error && Array.isArray(data)) catalogServices = data;
+  } catch {
+    // services table optional
+  }
+
+  const llpCatalog = catalogServices.find(
+    (s) => s.id === 'srv-llp-compliance' || String(s.name || '').trim().toLowerCase() === 'llp compliance'
+  );
+  const defaultTaxRate = 18;
+  const subDefs =
+    llpCatalog && Array.isArray(llpCatalog.sub_services) && llpCatalog.sub_services.length >= 3
+      ? (llpCatalog.sub_services as { id: string; name: string }[])
+      : LLP_REQUIRED_SUBSERVICES;
+
+  const buildBundleItem = (sub: { id: string; name: string }, idx: number): Record<string, unknown> => {
+    const normSub = sub.name.trim().toLowerCase();
+    const prefix = normSub.split('(')[0].trim();
+    const standalone = catalogServices.find((s) => {
+      if (s.id === llpCatalog?.id) return false;
+      const sName = String(s.name || '').trim().toLowerCase();
+      return sName === normSub || (prefix.length >= 5 && sName.includes(prefix));
+    });
+    const rate =
+      standalone && Number(standalone.rate) > 0
+        ? Number(standalone.rate)
+        : llpCatalog && Number(llpCatalog.rate) > 0
+        ? Number(llpCatalog.rate)
+        : 0;
+    const taxRate =
+      standalone?.gst_rate !== undefined
+        ? Number(standalone.gst_rate)
+        : llpCatalog?.gst_rate !== undefined
+        ? Number(llpCatalog.gst_rate)
+        : defaultTaxRate;
+    const taxAmount = Math.round(rate * (taxRate / 100) * 100) / 100;
+    return {
+      id: `item-llp-${Date.now()}-${idx}`,
+      serviceId: (llpCatalog?.id as string) || 'srv-llp-compliance',
+      serviceName: (llpCatalog?.name as string) || 'LLP Compliance',
+      subServiceId: sub.id,
+      subServiceName: sub.name,
+      sku: String(standalone?.sku || llpCatalog?.sku || ''),
+      hsnSac: String(standalone?.hsn_sac || llpCatalog?.hsn_sac || ''),
+      description: sub.name,
+      quantity: 1,
+      unit: String(standalone?.unit || llpCatalog?.unit || 'Service'),
+      rate,
+      discount: 0,
+      taxRate,
+      taxAmount,
+      total: Math.round((rate + taxAmount) * 100) / 100,
+    };
+  };
+
+  const bundle = subDefs.map((s, idx) => buildBundleItem(s, idx));
+  const seenKeys = new Set<string>();
+  const finalItems: Record<string, unknown>[] = [];
+
+  for (const it of rawItems) {
+    const isLlp =
+      it.serviceId === 'srv-llp-compliance' ||
+      String(it.serviceName || '').trim().toLowerCase() === 'llp compliance';
+    if (!isLlp) {
+      finalItems.push(it);
+      continue;
+    }
+    const subKey = String(it.subServiceId || it.subServiceName || '').trim().toLowerCase();
+    if (!subKey) {
+      for (const b of bundle) {
+        const k1 = String(b.subServiceId || '').trim().toLowerCase();
+        const k2 = String(b.subServiceName || '').trim().toLowerCase();
+        if (!seenKeys.has(k1) && !seenKeys.has(k2)) {
+          seenKeys.add(k1);
+          seenKeys.add(k2);
+          finalItems.push(b);
+        }
+      }
+    } else {
+      const kName = String(it.subServiceName || '').trim().toLowerCase();
+      if (!seenKeys.has(subKey) && (!kName || !seenKeys.has(kName))) {
+        seenKeys.add(subKey);
+        if (kName) seenKeys.add(kName);
+        finalItems.push(it);
+      }
+    }
+  }
+
+  for (const b of bundle) {
+    const k1 = String(b.subServiceId || '').trim().toLowerCase();
+    const k2 = String(b.subServiceName || '').trim().toLowerCase();
+    if (!seenKeys.has(k1) && !seenKeys.has(k2)) {
+      seenKeys.add(k1);
+      seenKeys.add(k2);
+      finalItems.push(b);
+    }
+  }
+
+  let subtotal = 0;
+  let totalDiscount = 0;
+  let totalTax = 0;
+  let totalAmount = 0;
+  for (const it of finalItems) {
+    const qty = Math.max(0, Number(it.quantity) || 0);
+    const rate = Math.max(0, Number(it.rate) || 0);
+    const discount = Math.max(0, Number(it.discount) || 0);
+    const taxRate = Math.max(0, Number(it.taxRate) || 0);
+    const gross = qty * rate;
+    const taxable = Math.max(0, gross - discount);
+    const taxAmt = Math.round(taxable * (taxRate / 100) * 100) / 100;
+    const lineTot = Math.round((taxable + taxAmt) * 100) / 100;
+    it.taxAmount = taxAmt;
+    it.total = lineTot;
+    subtotal += gross;
+    totalDiscount += Math.min(gross, discount);
+    totalTax += taxAmt;
+    totalAmount += lineTot;
+  }
+
+  row.items = finalItems;
+  row.subtotal = Math.round(subtotal * 100) / 100;
+  row.total_discount = Math.round(totalDiscount * 100) / 100;
+  row.total_tax = Math.round(totalTax * 100) / 100;
+  row.total_amount = Math.round(totalAmount * 100) / 100;
+  const paid = Math.max(0, Number(row.paid_amount) || 0);
+  row.outstanding_amount = Math.max(0, Math.round((Number(row.total_amount) - paid) * 100) / 100);
+}
+
 Deno.serve(async (req: Request, connInfo?: { remoteAddr?: { hostname?: string } }) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { status: 200, headers: corsHeaders });
@@ -507,6 +655,8 @@ Deno.serve(async (req: Request, connInfo?: { remoteAddr?: { hostname?: string } 
             );
           }
         }
+
+        await enforceLlpBundleOnInvoiceRow(supabaseAdmin, row);
 
         if (allocateNumber) {
           const { data: allocatedNum, error: allocErr } = await supabaseAdmin.rpc(

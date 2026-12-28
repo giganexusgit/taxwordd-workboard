@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Project, ProjectStatus } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { ProjectStatusBadge } from '../ui/StatusBadge';
+import { projectService } from '../../services/projectService';
+import { downloadCsvFile, parseCsvText } from '../../utils/csvUtils';
 import {
   FolderKanban,
   Plus,
@@ -20,6 +22,8 @@ import {
   ArrowRight,
   X,
   MessageCircle,
+  Download,
+  Upload,
 } from 'lucide-react';
 import { getLocalDateString } from '../../utils/dateUtils';
 
@@ -32,11 +36,13 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   onOpenCreateProject,
   onOpenEditProject,
 }) => {
-  const { projects, tasks, deleteProject, navigateTo, currentUser } = useApp();
+  const { projects, tasks, deleteProject, navigateTo, currentUser, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -44,6 +50,150 @@ export const ProjectList: React.FC<ProjectListProps> = ({
 
   const todayStr = getLocalDateString();
   const canManageProjects = currentUser?.role === 'ADMIN';
+
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      showToast('Nothing to Export', 'No parties match the current filters.', 'info');
+      return;
+    }
+
+    const headers = [
+      'Party Name',
+      'Client / Group',
+      'Status',
+      'Company Name',
+      'GSTIN',
+      'State',
+      'Billing Address',
+      'WhatsApp Number',
+      'Description',
+    ];
+
+    const rows = filtered.map((p) => [
+      p.projectName,
+      p.clientName,
+      p.status,
+      p.companyName || '',
+      p.gstin || '',
+      p.state || '',
+      p.billingAddress || '',
+      p.whatsappNumber || '',
+      p.description || '',
+    ]);
+
+    downloadCsvFile(`taxworldd-parties-${todayStr}.csv`, headers, rows);
+    showToast('CSV Exported', `Exported ${filtered.length} ${filtered.length === 1 ? 'party' : 'parties'} to CSV.`, 'success');
+  };
+
+  const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !currentUser) return;
+
+    setImportingCsv(true);
+    try {
+      const text = await file.text();
+      const parsed = parseCsvText(text);
+      if (parsed.length < 2) {
+        showToast('Import Failed', 'CSV file must include a header row and at least one party row.', 'error');
+        return;
+      }
+
+      const normalizeHeader = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const headerKeys = parsed[0].map(normalizeHeader);
+
+      const findCol = (candidates: string[]) =>
+        headerKeys.findIndex((h) => candidates.includes(h));
+
+      const nameIdx = findCol(['partyname', 'projectname', 'name', 'party']);
+      if (nameIdx === -1) {
+        showToast('Import Failed', 'CSV must contain a "Party Name" column.', 'error');
+        return;
+      }
+
+      const groupIdx = findCol(['clientgroup', 'clientname', 'group', 'client']);
+      const statusIdx = findCol(['status']);
+      const companyIdx = findCol(['companyname', 'company']);
+      const gstinIdx = findCol(['gstin', 'gst']);
+      const stateIdx = findCol(['state']);
+      const addressIdx = findCol(['billingaddress', 'address']);
+      const phoneIdx = findCol(['whatsappnumber', 'whatsapp', 'contactnumber', 'phone', 'mobile']);
+      const descIdx = findCol(['description', 'desc', 'notes']);
+
+      const validStatuses: ProjectStatus[] = ['ACTIVE', 'COMPLETED', 'ON_HOLD', 'ARCHIVED'];
+      const existingNames = new Set(projects.map((p) => p.projectName.trim().toLowerCase()));
+
+      let createdCount = 0;
+      let skippedCount = 0;
+      let failedCount = 0;
+
+      for (let i = 1; i < parsed.length; i++) {
+        const row = parsed[i];
+        const partyName = (row[nameIdx] || '').trim();
+        if (!partyName) {
+          skippedCount++;
+          continue;
+        }
+
+        if (existingNames.has(partyName.toLowerCase())) {
+          skippedCount++;
+          continue;
+        }
+
+        const rawStatus = statusIdx >= 0 ? (row[statusIdx] || '').trim().toUpperCase() : 'ACTIVE';
+        const status: ProjectStatus = validStatuses.includes(rawStatus as ProjectStatus)
+          ? (rawStatus as ProjectStatus)
+          : 'ACTIVE';
+
+        const clientName = (groupIdx >= 0 ? row[groupIdx] : '')?.trim() || 'Group A';
+
+        const res = await projectService.createProject(
+          {
+            projectName: partyName,
+            clientName,
+            status,
+            companyName: companyIdx >= 0 ? row[companyIdx]?.trim() : undefined,
+            gstin: gstinIdx >= 0 ? row[gstinIdx]?.trim() : undefined,
+            state: stateIdx >= 0 ? row[stateIdx]?.trim() : undefined,
+            billingAddress: addressIdx >= 0 ? row[addressIdx]?.trim() : undefined,
+            whatsappNumber: phoneIdx >= 0 ? row[phoneIdx]?.trim() : undefined,
+            description: descIdx >= 0 ? row[descIdx]?.trim() : undefined,
+          },
+          currentUser
+        );
+
+        if (res.success) {
+          existingNames.add(partyName.toLowerCase());
+          createdCount++;
+        } else {
+          failedCount++;
+        }
+      }
+
+      if (createdCount > 0) {
+        const details = [
+          `${createdCount} imported`,
+          skippedCount > 0 ? `${skippedCount} skipped` : '',
+          failedCount > 0 ? `${failedCount} failed` : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
+        showToast('CSV Import Complete', details, 'success');
+      } else {
+        showToast(
+          'No Parties Imported',
+          skippedCount > 0
+            ? `${skippedCount} row(s) skipped (blank or already exist).`
+            : 'Failed to import parties from CSV.',
+          failedCount > 0 ? 'error' : 'info'
+        );
+      }
+    } catch {
+      showToast('Import Failed', 'Unable to read the selected CSV file.', 'error');
+    } finally {
+      setImportingCsv(false);
+    }
+  };
 
   // Filtered projects
   const filtered = projects.filter((p) => {
@@ -145,6 +295,40 @@ export const ProjectList: React.FC<ProjectListProps> = ({
               <option value="ARCHIVED">Archived ({counts.ARCHIVED})</option>
             </select>
           </div>
+
+          {canManageProjects && (
+            <>
+              <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleImportCsv}
+                className="hidden"
+              />
+              <button
+                id="btn-import-parties-csv"
+                type="button"
+                disabled={importingCsv}
+                onClick={() => csvInputRef.current?.click()}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.98] disabled:opacity-50 text-slate-700 font-semibold text-xs shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                title="Import parties from a CSV file"
+              >
+                <Upload className="w-3.5 h-3.5 text-slate-500" />
+                <span>{importingCsv ? 'Importing...' : 'Import CSV'}</span>
+              </button>
+            </>
+          )}
+
+          <button
+            id="btn-export-parties-csv"
+            type="button"
+            onClick={handleExportCsv}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 font-semibold text-xs shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            title="Export filtered parties to CSV"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <span>Export CSV</span>
+          </button>
 
           {canManageProjects && (
             <button

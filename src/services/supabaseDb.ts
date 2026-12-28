@@ -896,7 +896,9 @@ export class SupabaseDbService {
       payment_status: inv.paymentStatus,
       notes: inv.notes || '',
       terms_and_conditions: inv.termsAndConditions || '',
-      custom_fields: inv.customFields || {},
+      ...(inv.customFields && Object.keys(inv.customFields).length > 0
+        ? { custom_fields: inv.customFields }
+        : {}),
       created_by_id: inv.createdById || null,
       created_by_name: inv.createdByName || null,
       created_at: inv.createdAt,

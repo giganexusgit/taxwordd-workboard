@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Invoice, InvoiceLineItem, InvoiceStatus, PaymentMethod, Project } from '../../types';
 import { useApp } from '../../context/AppContext';
-import { invoiceService, calculateLineItemTotals, calculateInvoiceSummary } from '../../services/invoiceService';
+import {
+  invoiceService,
+  calculateLineItemTotals,
+  calculateInvoiceSummary,
+  isLlpComplianceService,
+  buildLlpComplianceLineItems,
+  ensureLlpComplianceBundleItems,
+} from '../../services/invoiceService';
 import { PAYMENT_TERMS_OPTIONS, UNIT_OPTIONS, TAX_RATE_OPTIONS, INDIAN_STATES } from '../../data/seedInvoices';
 import { formatINR } from './invoiceUtils';
 import { DynamicCustomFields } from './DynamicCustomFields';
@@ -198,6 +205,33 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
       const srv = (e as CustomEvent<any>).detail;
       if (!srv) return;
       setItems((prev) => {
+        if (isLlpComplianceService(srv)) {
+          const bundle = buildLlpComplianceLineItems(
+            srv,
+            services,
+            invoiceSettings.defaultTaxRate ?? 18
+          );
+          const existingSubKeys = new Set(
+            prev
+              .filter((it) => it.serviceId === srv.id || it.serviceName.trim().toLowerCase() === 'llp compliance')
+              .map((it) => (it.subServiceId || it.subServiceName || '').trim().toLowerCase())
+              .filter(Boolean)
+          );
+          const toAdd = bundle.filter((b) => {
+            const k1 = (b.subServiceId || '').trim().toLowerCase();
+            const k2 = (b.subServiceName || '').trim().toLowerCase();
+            return !existingSubKeys.has(k1) && !existingSubKeys.has(k2);
+          });
+          if (toAdd.length === 0) return prev;
+          const emptyIdx = prev.findIndex((it) => !it.serviceId && !it.serviceName);
+          if (emptyIdx >= 0) {
+            const next = [...prev];
+            next.splice(emptyIdx, 1, ...toAdd);
+            return next;
+          }
+          return [...prev, ...toAdd];
+        }
+
         const emptyIdx = prev.findIndex((it) => !it.serviceId && !it.serviceName);
         const patch: Partial<InvoiceLineItem> = {
           serviceId: srv.id,
@@ -282,27 +316,61 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
 
   const handleSelectMainService = (index: number, serviceId: string) => {
     const srv = services.find((s) => s.id === serviceId);
-    const current = items[index];
-    updateItemField(index, {
-      serviceId,
-      serviceName: srv ? srv.name : '',
-      subServiceId: '',
-      subServiceName: '',
-      sku: srv?.sku || '',
-      hsnSac: srv?.hsnSac || current.hsnSac || '',
-      unit: srv?.unit || current.unit || 'Service',
-      rate: srv?.rate !== undefined && srv.rate > 0 ? Number(srv.rate) : current.rate,
-      taxRate: srv?.gstRate !== undefined ? Number(srv.gstRate) : current.taxRate,
-      description: srv && !current.description ? srv.description : current.description,
-    });
-  };
+    if (srv && isLlpComplianceService(srv)) {
+      const bundle = buildLlpComplianceLineItems(
+        srv,
+        services,
+        invoiceSettings.defaultTaxRate ?? 18
+      );
+      setItems((prev) => {
+        const existingSubKeys = new Set(
+          prev
+            .filter(
+              (it, i) =>
+                i !== index &&
+                (it.serviceId === srv.id ||
+                  it.serviceName.trim().toLowerCase() === 'llp compliance')
+            )
+            .map((it) => (it.subServiceId || it.subServiceName || '').trim().toLowerCase())
+            .filter(Boolean)
+        );
+        const toInsert = bundle.filter((b) => {
+          const k1 = (b.subServiceId || '').trim().toLowerCase();
+          const k2 = (b.subServiceName || '').trim().toLowerCase();
+          return !existingSubKeys.has(k1) && !existingSubKeys.has(k2);
+        });
+        const next = [...prev];
+        if (toInsert.length > 0) {
+          next.splice(index, 1, ...toInsert);
+        } else {
+          next.splice(index, 1);
+        }
+        return next.length > 0 ? next : [createEmptyItem()];
+      });
+      return;
+    }
 
-  const handleSelectSubService = (index: number, subServiceId: string) => {
-    const srv = services.find((s) => s.id === items[index].serviceId);
-    const sub = srv?.subServices.find((sb) => sb.id === subServiceId);
-    updateItemField(index, {
-      subServiceId,
-      subServiceName: sub ? sub.name : '',
+    const current = items[index];
+    setItems((prev) => {
+      const updated = prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const merged: InvoiceLineItem = {
+          ...item,
+          serviceId,
+          serviceName: srv ? srv.name : '',
+          subServiceId: '',
+          subServiceName: '',
+          sku: srv?.sku || '',
+          hsnSac: srv?.hsnSac || current.hsnSac || '',
+          unit: srv?.unit || current.unit || 'Service',
+          rate: srv?.rate !== undefined && srv.rate > 0 ? Number(srv.rate) : current.rate,
+          taxRate: srv?.gstRate !== undefined ? Number(srv.gstRate) : current.taxRate,
+          description: srv && !current.description ? srv.description : current.description,
+        };
+        const { taxAmount, total } = calculateLineItemTotals(merged);
+        return { ...merged, taxAmount, total };
+      });
+      return updated;
     });
   };
 
@@ -713,7 +781,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
             <div>
               <h3 className="text-sm font-bold text-slate-900">Section C: Services & Charges</h3>
               <p className="text-[11px] text-slate-500">
-                Select services and sub-services from your Services catalog
+                Select services from your Services catalog
               </p>
             </div>
           </div>
@@ -730,16 +798,20 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
 
         <div className="space-y-3">
           {items.map((item, idx) => {
-            const matchedService = services.find((s) => s.id === item.serviceId);
-            const subOptions = matchedService?.subServices || [];
-
             return (
               <div
                 key={item.id}
                 className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">Item #{idx + 1}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-700">Item #{idx + 1}</span>
+                    {item.subServiceName && (
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[11px]">
+                        {item.subServiceName}
+                      </span>
+                    )}
+                  </div>
                   {items.length > 1 && (
                     <button
                       type="button"
@@ -752,7 +824,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">
                       Main Service <span className="text-rose-500">*</span>
@@ -767,25 +839,6 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
                       {activeServices.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Sub-service</label>
-                    <select
-                      value={item.subServiceId || ''}
-                      onChange={(e) => handleSelectSubService(idx, e.target.value)}
-                      disabled={subOptions.length === 0}
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white disabled:bg-slate-100 text-xs cursor-pointer"
-                    >
-                      <option value="">
-                        {subOptions.length > 0 ? 'Select sub-service...' : 'No sub-services'}
-                      </option>
-                      {subOptions.map((sub) => (
-                        <option key={sub.id} value={sub.id}>
-                          {sub.name}
                         </option>
                       ))}
                     </select>

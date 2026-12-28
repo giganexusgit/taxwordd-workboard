@@ -223,6 +223,29 @@ export const InvoiceDetailsView: React.FC<InvoiceDetailsViewProps> = ({
                           {item.description}
                         </div>
                       )}
+                      {idx === 0 &&
+                        !invoice.items.some(
+                          (it) =>
+                            it.subServiceId === 'sub-llp-1' ||
+                            (it.subServiceName || '').toLowerCase().includes('form 11')
+                        ) && (
+                          <div className="mt-2">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                              INCLUDED SUB-SERVICES
+                            </div>
+                            <ul className="mt-1 ml-4 list-disc text-[11px] text-slate-600 space-y-0.5">
+                              <li>
+                                <span className="font-semibold text-slate-800">Form 11</span> (Annual Return of LLP)
+                              </li>
+                              <li>
+                                <span className="font-semibold text-slate-800">Form 8</span> (Statement of Account &amp; Solvency)
+                              </li>
+                              <li>
+                                <span className="font-semibold text-slate-800">Director/Designated Partner KYC</span> (DIR-3 KYC)
+                              </li>
+                            </ul>
+                          </div>
+                        )}
                     </td>
                     <td className="py-3 px-3.5 text-center text-slate-700 whitespace-nowrap">
                       {item.quantity} {item.unit}

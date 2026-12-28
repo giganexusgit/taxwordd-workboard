@@ -19,6 +19,21 @@ export function openInvoicePrintWindow(
   const win = window.open('', '_blank', 'width=900,height=720');
   if (!win) return false;
 
+  const hasLlpLineItems = invoice.items.some(
+    (it) =>
+      it.subServiceId === 'sub-llp-1' ||
+      (it.subServiceName || '').toLowerCase().includes('form 11')
+  );
+
+  const defaultIncludedHtml = !hasLlpLineItems
+    ? `<div style="font-size:10px;font-weight:700;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.04em;margin-top:8px;">INCLUDED SUB-SERVICES</div>
+       <ul style="margin:4px 0 0 16px;padding:0;font-size:11px;color:#334155;">
+         <li><strong>Form 11</strong> (Annual Return of LLP)</li>
+         <li><strong>Form 8</strong> (Statement of Account &amp; Solvency)</li>
+         <li><strong>Director/Designated Partner KYC</strong> (DIR-3 KYC)</li>
+       </ul>`
+    : '';
+
   const itemRows = invoice.items
     .map(
       (item, idx) => `
@@ -28,6 +43,7 @@ export function openInvoicePrintWindow(
           <strong>${escapeHtml(item.serviceName)}</strong>
           ${item.subServiceName ? `<div style="font-size:11px;color:#475569;">${escapeHtml(item.subServiceName)}</div>` : ''}
           ${item.description ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(item.description)}</div>` : ''}
+          ${idx === 0 ? defaultIncludedHtml : ''}
         </td>
         <td style="text-align:center;">${item.quantity} ${escapeHtml(item.unit)}</td>
         <td style="text-align:right;">${formatINR(item.rate)}</td>

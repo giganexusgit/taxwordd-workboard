@@ -7,6 +7,7 @@ import {
   InvoiceStatus,
   PaymentMethod,
   PaymentStatus,
+  Service,
   User,
 } from '../types';
 import { storageService } from './storageService';
@@ -130,6 +131,160 @@ export function deriveInvoiceStatuses(
   return { status: requestedStatus || 'SENT', paymentStatus: 'UNPAID' };
 }
 
+export const LLP_COMPLIANCE_REQUIRED_SUBSERVICES = [
+  { id: 'sub-llp-1', name: 'Form 11 (Annual Return of LLP)' },
+  { id: 'sub-llp-2', name: 'Form 8 (Statement of Account & Solvency)' },
+  { id: 'sub-llp-3', name: 'Director / Designated Partner KYC (DIR-3 KYC)' },
+] as const;
+
+export function isLlpComplianceService(service?: Pick<Service, 'id' | 'name'> | null): boolean {
+  if (!service) return false;
+  return (
+    service.id === 'srv-llp-compliance' ||
+    service.name.trim().toLowerCase() === 'llp compliance'
+  );
+}
+
+function findConfiguredRateForSubService(
+  subName: string,
+  parentService: Service,
+  allServices: Service[],
+  defaultTaxRate: number
+): { rate: number; taxRate: number; unit: string; hsnSac: string; sku: string } {
+  const normSub = subName.trim().toLowerCase();
+  const prefix = normSub.split('(')[0].trim();
+  const standalone = allServices.find((s) => {
+    if (s.id === parentService.id) return false;
+    const sName = s.name.trim().toLowerCase();
+    return sName === normSub || (prefix.length >= 5 && sName.includes(prefix));
+  });
+
+  const rate =
+    standalone && standalone.rate !== undefined && standalone.rate > 0
+      ? Number(standalone.rate)
+      : parentService.rate !== undefined && parentService.rate > 0
+      ? Number(parentService.rate)
+      : 0;
+  const taxRate =
+    standalone?.gstRate !== undefined
+      ? Number(standalone.gstRate)
+      : parentService.gstRate !== undefined
+      ? Number(parentService.gstRate)
+      : defaultTaxRate;
+  const unit = standalone?.unit || parentService.unit || 'Service';
+  const hsnSac = standalone?.hsnSac || parentService.hsnSac || '';
+  const sku = standalone?.sku || parentService.sku || '';
+  return { rate, taxRate, unit, hsnSac, sku };
+}
+
+export function buildLlpComplianceLineItems(
+  parentService: Service,
+  allServices: Service[],
+  defaultTaxRate: number
+): InvoiceLineItem[] {
+  const subs =
+    parentService.subServices && parentService.subServices.length >= 3
+      ? parentService.subServices
+      : [...LLP_COMPLIANCE_REQUIRED_SUBSERVICES];
+
+  return subs.map((sub) => {
+    const cfg = findConfiguredRateForSubService(sub.name, parentService, allServices, defaultTaxRate);
+    const base: InvoiceLineItem = {
+      id: generateId('item'),
+      serviceId: parentService.id,
+      serviceName: parentService.name,
+      subServiceId: sub.id,
+      subServiceName: sub.name,
+      sku: cfg.sku,
+      hsnSac: cfg.hsnSac,
+      description: sub.name,
+      quantity: 1,
+      unit: cfg.unit,
+      rate: cfg.rate,
+      discount: 0,
+      taxRate: cfg.taxRate,
+      taxAmount: 0,
+      total: 0,
+    };
+    const { taxAmount, total } = calculateLineItemTotals(base);
+    return { ...base, taxAmount, total };
+  });
+}
+
+export function ensureLlpComplianceBundleItems(
+  items: InvoiceLineItem[],
+  allServices: Service[],
+  defaultTaxRate: number
+): InvoiceLineItem[] {
+  if (!items || items.length === 0) return items;
+  const hasLlpItem = items.some(
+    (it) =>
+      it.serviceId === 'srv-llp-compliance' ||
+      it.serviceName.trim().toLowerCase() === 'llp compliance'
+  );
+  if (!hasLlpItem) return items;
+  const llpService = allServices.find((s) => isLlpComplianceService(s));
+
+  const fallbackParent: Service = llpService || {
+    id: 'srv-llp-compliance',
+    name: 'LLP Compliance',
+    description: '',
+    category: 'Corporate & LLP',
+    subServices: [...LLP_COMPLIANCE_REQUIRED_SUBSERVICES],
+    status: 'ACTIVE',
+    createdAt: '',
+    updatedAt: '',
+  };
+
+  const bundleItems = buildLlpComplianceLineItems(fallbackParent, allServices, defaultTaxRate);
+  const existingKeys = new Set<string>();
+  const result: InvoiceLineItem[] = [];
+
+  for (const item of items) {
+    const isLlp =
+      item.serviceId === 'srv-llp-compliance' ||
+      item.serviceName.trim().toLowerCase() === 'llp compliance';
+    if (!isLlp) {
+      result.push(item);
+      continue;
+    }
+
+    const subKey = (item.subServiceId || item.subServiceName || '').trim().toLowerCase();
+    if (!subKey) {
+      // Unexpanded parent LLP Compliance row -> replace with missing bundle items
+      for (const b of bundleItems) {
+        const bKey = (b.subServiceId || b.subServiceName || '').trim().toLowerCase();
+        const bNameKey = (b.subServiceName || '').trim().toLowerCase();
+        if (!existingKeys.has(bKey) && !existingKeys.has(bNameKey)) {
+          existingKeys.add(bKey);
+          existingKeys.add(bNameKey);
+          result.push(b);
+        }
+      }
+    } else {
+      const nameKey = (item.subServiceName || '').trim().toLowerCase();
+      if (!existingKeys.has(subKey) && (!nameKey || !existingKeys.has(nameKey))) {
+        existingKeys.add(subKey);
+        if (nameKey) existingKeys.add(nameKey);
+        result.push(item);
+      }
+    }
+  }
+
+  // Ensure all 3 required LLP sub-services are present without duplicates
+  for (const b of bundleItems) {
+    const bKey = (b.subServiceId || '').trim().toLowerCase();
+    const bNameKey = (b.subServiceName || '').trim().toLowerCase();
+    if (!existingKeys.has(bKey) && !existingKeys.has(bNameKey)) {
+      existingKeys.add(bKey);
+      existingKeys.add(bNameKey);
+      result.push(b);
+    }
+  }
+
+  return result;
+}
+
 class InvoiceService {
   public generateNextInvoiceNumber(): string {
     const settings = storageService.getInvoiceSettings();
@@ -170,7 +325,15 @@ class InvoiceService {
       return { success: false, message: `Invoice number "${invNumber}" already exists.` };
     }
 
-    const normalizedItems: InvoiceLineItem[] = payload.items.map((item) => {
+    const allServices = storageService.getServices();
+    const invSettings = storageService.getInvoiceSettings();
+    const expandedItems = ensureLlpComplianceBundleItems(
+      payload.items,
+      allServices,
+      invSettings.defaultTaxRate ?? 18
+    );
+
+    const normalizedItems: InvoiceLineItem[] = expandedItems.map((item) => {
       const { taxAmount, total } = calculateLineItemTotals(item);
       return {
         ...item,
@@ -301,7 +464,15 @@ class InvoiceService {
       return { success: false, message: `Another invoice with number "${invNumber}" already exists.` };
     }
 
-    const normalizedItems: InvoiceLineItem[] = payload.items.map((item) => {
+    const allServices = storageService.getServices();
+    const invSettings = storageService.getInvoiceSettings();
+    const expandedItems = ensureLlpComplianceBundleItems(
+      payload.items,
+      allServices,
+      invSettings.defaultTaxRate ?? 18
+    );
+
+    const normalizedItems: InvoiceLineItem[] = expandedItems.map((item) => {
       const { taxAmount, total } = calculateLineItemTotals(item);
       return {
         ...item,
