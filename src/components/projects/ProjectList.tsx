@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Project, ProjectStatus } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { ProjectStatusBadge } from '../ui/StatusBadge';
+import { ProjectDetailModal } from './ProjectDetailModal';
 import { projectService } from '../../services/projectService';
 import { downloadCsvFile, parseCsvText } from '../../utils/csvUtils';
 import {
@@ -41,6 +42,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [viewingProject, setViewingProject] = useState<Project | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
@@ -521,12 +523,10 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
                           <button
-                            onClick={() => {
-                              const targetRoute = currentUser?.role === 'ADMIN' ? '/admin/tasks' : '/manager/tasks';
-                              navigateTo(targetRoute, { projectId: proj.id, status: 'ALL' });
-                            }}
+                            type="button"
+                            onClick={() => setViewingProject(proj)}
                             className="px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                            title="View Deliverables"
+                            title="View Party Details"
                           >
                             View
                           </button>
@@ -639,6 +639,18 @@ export const ProjectList: React.FC<ProjectListProps> = ({
           )}
         </div>
       )}
+      {/* Party Detail Popup */}
+      <ProjectDetailModal
+        project={viewingProject}
+        tasks={tasks}
+        canManage={canManageProjects}
+        onClose={() => setViewingProject(null)}
+        onEdit={(proj) => onOpenEditProject(proj)}
+        onViewDeliverables={(proj) => {
+          const targetRoute = currentUser?.role === 'ADMIN' ? '/admin/tasks' : '/manager/tasks';
+          navigateTo(targetRoute, { projectId: proj.id, status: 'ALL' });
+        }}
+      />
     </div>
   );
 };
