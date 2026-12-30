@@ -204,7 +204,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="hidden sm:inline">Active:</span>
+              <span className="hidden sm:inline">Logged in:</span>
               <span className="font-bold text-slate-900">{currentUser?.name?.split(' ')[0]}</span>
               <span className="text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">
                 {currentUser?.role}
@@ -258,7 +258,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-2xs select-none pointer-events-none whitespace-nowrap shrink-0"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="hidden sm:inline">Active:</span>
+            <span className="hidden sm:inline">Logged in:</span>
             <span className="font-bold text-slate-900">{currentUser?.name?.split(' ')[0]}</span>
             <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono font-bold">
               EMPLOYEE
