@@ -98,10 +98,14 @@ const MainAppLayout: React.FC = () => {
   let pageSubtitle = 'Operations overview';
 
   switch (activeRoute) {
-    case '/admin/dashboard':
-      pageTitle = 'Executive Invoice Operations Command';
-      pageSubtitle = 'Full organizational invoicing, receivables, and revenue tracking metrics';
+    case '/admin/dashboard': {
+      const hour = new Date().getHours();
+      const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+      const displayName = currentUser.name ? currentUser.name.split(' ')[0] : 'Admin';
+      pageTitle = `${greeting}, ${displayName}!`;
+      pageSubtitle = "Here's an overview of your invoices, payments and business finances.";
       break;
+    }
     case '/admin/tasks':
       pageTitle = 'Organization Deliverables Register';
       pageSubtitle = 'Master table of all company tasks, deadlines, owners, and next actions';

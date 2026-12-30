@@ -87,7 +87,7 @@ export const InvoiceDashboardView: React.FC<InvoiceDashboardViewProps> = ({
           onClick={() => onNavigateTab('all')}
         />
         <BentoKpiCard
-          label="Collected"
+          label="Payments Received"
           value={formatINR(totalAmountReceived)}
           subtext={`${paidInvoices} paid in full`}
           trend={totalInvoiceAmount > 0 ? `${collectionRate}%` : undefined}
@@ -96,7 +96,7 @@ export const InvoiceDashboardView: React.FC<InvoiceDashboardViewProps> = ({
           onClick={() => onNavigateTab('payments')}
         />
         <BentoKpiCard
-          label="Outstanding"
+          label="Pending Payments"
           value={formatINR(outstandingAmount)}
           subtext={`${pendingInvoices} awaiting payment`}
           icon={Clock}

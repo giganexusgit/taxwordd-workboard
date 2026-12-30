@@ -43,11 +43,29 @@ function formatWhatsAppPhone(raw?: string): string {
 
 function inferActivityBadge(action: string): string {
   const lower = action.toLowerCase();
-  if (lower.includes('payment')) return 'PAYMENT_RECORDED';
-  if (lower.includes('cancel')) return 'INVOICE_CANCELLED';
-  if (lower.includes('update') || lower.includes('edit')) return 'INVOICE_UPDATED';
-  if (lower.includes('create') || lower.includes('generat')) return 'INVOICE_CREATED';
-  return 'BILLING_ACTIVITY';
+  if (lower.includes('payment')) return 'Payment received';
+  if (lower.includes('cancel')) return 'Invoice cancelled';
+  if (lower.includes('service') && lower.includes('update')) return 'Service information updated';
+  if (lower.includes('update') || lower.includes('edit')) return 'Invoice details updated';
+  if (lower.includes('create') || lower.includes('generat')) return 'New invoice created';
+  return 'Account update';
+}
+
+function formatReadableActivityText(action: string): string {
+  switch (action) {
+    case 'INVOICE_CREATED':
+      return 'New invoice created';
+    case 'INVOICE_UPDATED':
+      return 'Invoice details updated';
+    case 'SERVICE_UPDATED':
+      return 'Service information updated';
+    case 'PAYMENT_RECORDED':
+      return 'Payment received';
+    case 'INVOICE_CANCELLED':
+      return 'Invoice cancelled';
+    default:
+      return action;
+  }
 }
 
 export const AdminDashboard: React.FC = () => {
@@ -229,7 +247,7 @@ export const AdminDashboard: React.FC = () => {
         if (b.daysOverdue !== a.daysOverdue) return b.daysOverdue - a.daysOverdue;
         return b.invoice.outstandingAmount - a.invoice.outstandingAmount;
       })
-      .slice(0, 3);
+      .slice(0, 2);
   }, [awaitingPaymentInvoices, todayStr]);
 
   // 4. Recent Invoices & Payments
@@ -431,7 +449,7 @@ export const AdminDashboard: React.FC = () => {
               <p className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight tabular-nums truncate">
                 {formatINR(totalCollected)}
               </p>
-              <p className="text-xs font-bold text-slate-700 mt-1">Collected</p>
+              <p className="text-xs font-bold text-slate-700 mt-1">Payments Received</p>
               <p className="text-[11px] text-slate-400 mt-0.5 truncate">
                 {paidInFullCount} paid in full
               </p>
@@ -454,7 +472,7 @@ export const AdminDashboard: React.FC = () => {
                 {formatINR(totalOutstanding)}
               </p>
               <p className="text-xs font-bold text-slate-700 mt-1 truncate">
-                Outstanding / Receivables
+                Pending Payments
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5 truncate">
                 {awaitingPaymentInvoices.length} awaiting payment
@@ -498,10 +516,10 @@ export const AdminDashboard: React.FC = () => {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Invoice Aging &amp; Collection Velocity
+                    Track Your Payments
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Real-time invoice realization progress for {currentMonthLabel} deadlines
+                    Payment timeline and collection progress for {currentMonthLabel}
                   </p>
                 </div>
               </div>
@@ -510,7 +528,7 @@ export const AdminDashboard: React.FC = () => {
                   {collectionRate}%
                 </span>
                 <span className="ml-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Collected
+                  Received
                 </span>
               </div>
             </div>
@@ -558,7 +576,7 @@ export const AdminDashboard: React.FC = () => {
           <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2.5">
             <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                On-Time Collection
+                Payments Collected on Time
               </p>
               <p className="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">
                 {onTimeCollectionRate}%
@@ -566,7 +584,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Pending Reminders
+                Clients to Follow Up
               </p>
               <p className="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">
                 {pendingReminderClientsCount}{' '}
@@ -575,7 +593,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Draft / Review
+                Under Review
               </p>
               <p className="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">
                 {draftInvoices.length}
@@ -594,10 +612,10 @@ export const AdminDashboard: React.FC = () => {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Invoices Requiring Attention
+                    Invoices That Need Your Attention
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Unpaid, past-due, and critical follow-ups at a glance
+                    Unpaid, past-due, and priority follow-ups at a glance
                   </p>
                 </div>
               </div>
@@ -681,8 +699,8 @@ export const AdminDashboard: React.FC = () => {
                           )}
                           <span>
                             {isSevereOverdue
-                              ? 'Send Follow-up / Legal Notice'
-                              : 'Send WhatsApp Reminder'}
+                              ? 'Send Payment Reminder'
+                              : 'Remind via WhatsApp'}
                           </span>
                         </span>
                         <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
@@ -723,7 +741,7 @@ export const AdminDashboard: React.FC = () => {
             </span>
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Recent Invoices &amp; Payment Activity
+                Your Recent Invoices
               </h3>
               <p className="text-[11px] text-slate-500">
                 {invoices.length} invoices &amp; {invoicePayments.length} payments tracked across clients
@@ -878,7 +896,7 @@ export const AdminDashboard: React.FC = () => {
               </span>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Client-wise Outstanding Receivables
+                  Outstanding Payments by Client
                 </h3>
               </div>
             </div>
@@ -944,9 +962,9 @@ export const AdminDashboard: React.FC = () => {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Recent Billing &amp; Invoice Activity
+                    Latest Account Activity
                   </h3>
-                  <p className="text-[11px] text-slate-400">Live audit log</p>
+                  <p className="text-[11px] text-slate-400">Recent updates</p>
                 </div>
               </div>
             </div>
@@ -975,12 +993,12 @@ export const AdminDashboard: React.FC = () => {
                     <div key={act.id} className="py-2.5 flex items-start gap-2.5">
                       <span
                         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
-                          badge === 'PAYMENT_RECORDED'
+                          badge === 'Payment received'
                             ? 'bg-emerald-50 border-emerald-200/80 text-emerald-600'
                             : 'bg-blue-50 border-blue-200/80 text-blue-600'
                         }`}
                       >
-                        {badge === 'PAYMENT_RECORDED' ? (
+                        {badge === 'Payment received' ? (
                           <IndianRupee className="w-3.5 h-3.5" />
                         ) : (
                           <FileText className="w-3.5 h-3.5" />
@@ -991,12 +1009,12 @@ export const AdminDashboard: React.FC = () => {
                           <span className="font-bold text-slate-900 truncate">
                             {act.userName || 'System'}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[9px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
                             {badge}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-600 truncate mt-0.5">
-                          {act.action}
+                          {act.newValue || formatReadableActivityText(act.action)}
                         </p>
                         {formattedTime && (
                           <p className="text-[10px] text-slate-400 mt-0.5">{formattedTime}</p>
