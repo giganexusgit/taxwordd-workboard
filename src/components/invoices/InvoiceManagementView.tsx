@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 
 export const InvoiceManagementView: React.FC = () => {
-  const { invoices, currentUser, showToast } = useApp();
+  const { invoices, currentUser, showToast, taskFilterState, setTaskFilterState } = useApp();
   const [unlockPin, setUnlockPin] = useState('');
   const [unlocking, setUnlocking] = useState(false);
   const [tokenReady, setTokenReady] = useState(() => invoiceApi.hasValidToken());
@@ -60,6 +60,25 @@ export const InvoiceManagementView: React.FC = () => {
 
   const [followUpModalInvoice, setFollowUpModalInvoice] = useState<Invoice | null>(null);
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+
+  useEffect(() => {
+    const requestedTab = taskFilterState?.invoiceTab as InvoiceTab | undefined;
+    const requestedInvoiceId = taskFilterState?.invoiceId as string | undefined;
+    if (requestedTab || requestedInvoiceId) {
+      if (requestedInvoiceId) {
+        setSelectedInvoiceId(requestedInvoiceId);
+      }
+      if (requestedTab) {
+        setActiveTab(requestedTab);
+      }
+      setTaskFilterState((prev: any) => {
+        const next = { ...prev };
+        delete next.invoiceTab;
+        delete next.invoiceId;
+        return next;
+      });
+    }
+  }, [taskFilterState?.invoiceTab, taskFilterState?.invoiceId, setTaskFilterState]);
 
   const selectedInvoice =
     invoices.find((inv) => inv.id === selectedInvoiceId) || null;

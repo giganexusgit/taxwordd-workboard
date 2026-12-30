@@ -69,6 +69,8 @@ interface AppContextType {
     quickFilter?: QuickFilterType;
     search?: string;
     dueDate?: string;
+    invoiceTab?: string;
+    invoiceId?: string;
   };
 
   // Database Connection Health

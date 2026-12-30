@@ -99,8 +99,8 @@ const MainAppLayout: React.FC = () => {
 
   switch (activeRoute) {
     case '/admin/dashboard':
-      pageTitle = 'Executive Operations Command';
-      pageSubtitle = 'Full organization deliverable visibility & accountability metrics';
+      pageTitle = 'Executive Invoice Operations Command';
+      pageSubtitle = 'Full organizational invoicing, receivables, and revenue tracking metrics';
       break;
     case '/admin/tasks':
       pageTitle = 'Organization Deliverables Register';
@@ -373,37 +373,39 @@ const MainAppLayout: React.FC = () => {
         onClose={() => setSelectedUserForChangeRole(null)}
       />
 
-      {/* Quick Actions FAB for Admins; Draggable Create Task FAB for non-Admin task creators */}
+      {/* Quick Actions FAB for Admins (except on dashboard which has Create Invoice FAB); Draggable Create Task FAB for non-Admin task creators */}
       {currentUser.role === 'ADMIN' ? (
-        <QuickActionsFAB
-          onCreateTask={() => setIsCreateTaskOpen(true)}
-          onAddCustomer={() => {
-            setSelectedProjectForEdit(null);
-            setIsProjectModalOpen(true);
-          }}
-          onAddProduct={() => setIsServiceModalOpen(true)}
-          onCreateInvoice={() => {
-            if (activeRoute !== '/admin/invoices') {
-              navigateTo('/admin/invoices');
-              setTimeout(() => {
+        activeRoute !== '/admin/dashboard' && (
+          <QuickActionsFAB
+            onCreateTask={() => setIsCreateTaskOpen(true)}
+            onAddCustomer={() => {
+              setSelectedProjectForEdit(null);
+              setIsProjectModalOpen(true);
+            }}
+            onAddProduct={() => setIsServiceModalOpen(true)}
+            onCreateInvoice={() => {
+              if (activeRoute !== '/admin/invoices') {
+                navigateTo('/admin/invoices');
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('taxworldd:open-create-invoice'));
+                }, 50);
+              } else {
                 window.dispatchEvent(new CustomEvent('taxworldd:open-create-invoice'));
-              }, 50);
-            } else {
-              window.dispatchEvent(new CustomEvent('taxworldd:open-create-invoice'));
-            }
-          }}
-          onAddAnotherItem={() => {
-            if (activeRoute !== '/admin/invoices') {
-              navigateTo('/admin/invoices');
-              setTimeout(() => {
+              }
+            }}
+            onAddAnotherItem={() => {
+              if (activeRoute !== '/admin/invoices') {
+                navigateTo('/admin/invoices');
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('taxworldd:add-invoice-item-or-open'));
+                }, 50);
+              } else {
                 window.dispatchEvent(new CustomEvent('taxworldd:add-invoice-item-or-open'));
-              }, 50);
-            } else {
-              window.dispatchEvent(new CustomEvent('taxworldd:add-invoice-item-or-open'));
-            }
-          }}
-          onCustomizeFields={() => setIsCustomizeFieldsOpen(true)}
-        />
+              }
+            }}
+            onCustomizeFields={() => setIsCustomizeFieldsOpen(true)}
+          />
+        )
       ) : (
         authService.canCreateTask(currentUser) && (
           <DraggableCreateTaskFAB onClick={() => setIsCreateTaskOpen(true)} />
