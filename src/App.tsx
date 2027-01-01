@@ -13,6 +13,7 @@ import { InvoiceManagementView } from './components/invoices/InvoiceManagementVi
 import { TeamTable } from './components/team/TeamTable';
 import { TeamsView } from './components/team/TeamsView';
 import { MonthlyReportView } from './components/reports/MonthlyReportView';
+import { GSTMonthlySummaryPage } from './components/gst/GSTMonthlySummaryPage';
 import { NotificationCenter } from './components/notifications/NotificationCenter';
 import { AdminSettings } from './pages/admin/AdminSettings';
 import { EmployeeMonthlySummaryView } from './pages/employee/EmployeeMonthlySummaryView';
@@ -137,6 +138,10 @@ const MainAppLayout: React.FC = () => {
       pageTitle = 'Monthly Performance Review';
       pageSubtitle = 'Objective deliverables audit, completion rates, and on-time execution analysis';
       break;
+    case '/dashboard/gst/monthly-summary':
+      pageTitle = 'GST Monthly Summary';
+      pageSubtitle = 'Client-wise GSTR-1, GSTR-2B, GSTR-2A, GSTR-3B tracking, tax liability & compliance audit';
+      break;
     case '/admin/settings':
       pageTitle = 'System settings';
       pageSubtitle = 'Database repository, JSON snapshots, and architecture configuration';
@@ -249,6 +254,7 @@ const MainAppLayout: React.FC = () => {
           )}
           {activeRoute === '/admin/reports' && <MonthlyReportView />}
           {activeRoute === '/admin/settings' && <AdminSettings />}
+          {activeRoute === '/dashboard/gst/monthly-summary' && <GSTMonthlySummaryPage />}
 
           {/* Manager Routes */}
           {activeRoute === '/manager/dashboard' && (

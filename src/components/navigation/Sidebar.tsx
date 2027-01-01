@@ -18,6 +18,7 @@ import {
   Users2,
   Layers,
   FileText,
+  CalendarDays,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -51,6 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { label: 'Employees', route: '/admin/team', icon: Users },
         { label: 'Teams', route: '/admin/teams', icon: Users2 },
         { label: 'Reports', fullLabel: 'Monthly Reports', route: '/admin/reports', icon: FileBarChart2 },
+        { label: 'GST Summary', fullLabel: 'GST Monthly Summary', route: '/dashboard/gst/monthly-summary', icon: CalendarDays },
         { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
         { label: 'Settings', route: '/admin/settings', icon: Settings },
       ]
@@ -63,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { label: 'Employees', route: '/manager/team', icon: Users },
         { label: 'Teams', route: '/manager/teams', icon: Users2 },
         { label: 'Reports', fullLabel: 'Monthly Reports', route: '/manager/reports', icon: FileBarChart2 },
+        { label: 'GST Summary', fullLabel: 'GST Monthly Summary', route: '/dashboard/gst/monthly-summary', icon: CalendarDays },
         { label: 'Notifications', route: '/notifications', icon: Bell, badge: unreadNotificationCount },
         { label: 'Profile', route: '/employee/profile', icon: UserCheck },
       ]

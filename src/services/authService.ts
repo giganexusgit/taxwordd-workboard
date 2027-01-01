@@ -2,6 +2,7 @@ import { User, Task, UserRole } from '../types';
 import { storageService } from './storageService';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { isTaskAssignedToUser } from '../utils/identityUtils';
+import { gstMonthlySummaryService, clearGstToken } from './gstMonthlySummaryService';
 
 export interface LoginResult {
   success: boolean;
@@ -336,6 +337,12 @@ class AuthService {
     }
 
     storageService.setSession({ userId: user.id });
+    if (user.role === 'ADMIN' || user.role === 'MANAGER') {
+      // Acquire signed gst-api session token in background if Edge Function is deployed
+      gstMonthlySummaryService.authenticateSession(user.id, cleanPin).catch(() => {});
+    } else {
+      clearGstToken();
+    }
     return {
       success: true,
       user,
@@ -349,10 +356,12 @@ class AuthService {
       console.warn('Supabase signOut error:', e);
     }
     storageService.setSession(null);
+    clearGstToken();
   }
 
   // Quick switch for demo purposes (still verifies active status)
   public async switchUser(userId: string): Promise<User | null> {
+    clearGstToken();
     const users = storageService.getUsers();
     const user = users.find((u) => u.id === userId && u.active);
     if (user) {
